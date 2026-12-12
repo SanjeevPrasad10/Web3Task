@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Check, Copy, LogOut, Play, Wifi, WifiOff } from 'lucide-react';
-import type { Participant, Role } from '../types';
+import type { Participant, Role, VideoState } from '../types';
 import { ParticipantList } from './ParticipantList';
+import { VideoPlayer } from './VideoPlayer';
 
 interface RoomPageProps {
   roomId: string;
@@ -9,6 +10,8 @@ interface RoomPageProps {
   myRole: Role;
   connected: boolean;
   participants: Participant[];
+  videoState: VideoState | null;
+  onShowError: (message: string) => void;
   onLeaveRoom: () => void;
 }
 
@@ -18,6 +21,8 @@ export function RoomPage({
   myRole,
   connected,
   participants,
+  videoState,
+  onShowError,
   onLeaveRoom,
 }: RoomPageProps) {
   const [copied, setCopied] = useState(false);
@@ -87,19 +92,7 @@ export function RoomPage({
 
       <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-[1fr_340px]">
         <section className="flex flex-col gap-4">
-          <div className="aspect-video w-full rounded-2xl border border-dashed border-slate-700 bg-slate-900/60 flex flex-col items-center justify-center p-6 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-rose-400 mb-3">
-              <Play className="h-7 w-7 fill-current" />
-            </div>
-            <h2 className="text-lg font-semibold text-white">Room {roomId} is Active</h2>
-            <p className="mt-1 max-w-md text-sm text-slate-400">
-              Phase 1 verification stage: share this invite link or code with another browser window
-              and watch the participant list update live on the right.
-            </p>
-            <p className="mt-3 rounded-lg bg-slate-950 border border-slate-800 px-3 py-1.5 font-mono text-xs text-slate-300">
-              {window.location.origin}/room/{roomId}
-            </p>
-          </div>
+          <VideoPlayer videoState={videoState} onError={onShowError} />
         </section>
 
         <aside className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 h-fit">

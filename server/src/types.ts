@@ -1,7 +1,7 @@
 export type Role = 'host' | 'moderator' | 'participant';
 
 export interface Participant {
-  userId: string;     // Stable ID from client localStorage
+  userId: string;     // This is the Stable ID from client localStorage(**It's important because refreshing the socke.Id changes the ID everytime)
   socketId: string;   // Changes on every reconnect/refresh
   username: string;
   role: Role;

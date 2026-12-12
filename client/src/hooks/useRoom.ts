@@ -20,6 +20,7 @@ type Action =
   | { type: 'ENTERED_ROOM'; snapshot: RoomSnapshot }
   | { type: 'PARTICIPANTS_UPDATED'; participants: Participant[] }
   | { type: 'HOST_CHANGED'; newHostId: string; participants: Participant[] }
+  | { type: 'SYNC_STATE'; videoState: VideoState }
   | { type: 'LEFT_ROOM' }
   | { type: 'ADD_TOAST'; toast: ToastItem }
   | { type: 'DISMISS_TOAST'; id: string };
@@ -60,6 +61,11 @@ function reducer(state: RoomState, action: Action): RoomState {
         ...state,
         hostId: action.newHostId,
         participants: action.participants,
+      };
+    case 'SYNC_STATE':
+      return {
+        ...state,
+        videoState: action.videoState,
       };
     case 'LEFT_ROOM':
       return {
@@ -196,12 +202,22 @@ export function useRoom() {
       }
     };
 
+    const handleSyncState = (payload: VideoState) => {
+      dispatch({ type: 'SYNC_STATE', videoState: payload });
+    };
+
+    const handleSocketError = (payload: { code?: string; message: string }) => {
+      pushToast(payload.message || 'Something went wrong', 'error');
+    };
+
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on('user_joined', handleUserJoined);
     socket.on('user_left', handleUserLeft);
     socket.on('participants_updated', handleParticipantsUpdated);
     socket.on('host_changed', handleHostChanged);
+    socket.on('sync_state', handleSyncState);
+    socket.on('error', handleSocketError);
 
     return () => {
       socket.off('connect', handleConnect);
@@ -210,6 +226,8 @@ export function useRoom() {
       socket.off('user_left', handleUserLeft);
       socket.off('participants_updated', handleParticipantsUpdated);
       socket.off('host_changed', handleHostChanged);
+      socket.off('sync_state', handleSyncState);
+      socket.off('error', handleSocketError);
     };
   }, [myUserId, pushToast]);
 
@@ -288,6 +306,7 @@ export function useRoom() {
     createRoom,
     joinRoom,
     leaveRoom,
+    pushToast,
     dismissToast,
     clearError,
   };

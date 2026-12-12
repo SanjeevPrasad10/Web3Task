@@ -18,7 +18,7 @@
 | Room IDs | `nanoid` (`customAlphabet`) | Short, collision-resistant, human-readable room codes |
 | Deployment | Render (Single Web Service) | Supports persistent WebSockets and serves `client/dist` on the same origin |
 
-## 3. Folder Structure (Current — Phase 1)
+## 3. Folder Structure (Current — Phase 2)
 ```text
 Web3Task/
 ├── package.json            # Root scripts (dev, build, start)
@@ -32,11 +32,12 @@ Web3Task/
 │   └── src/
 │       ├── config.ts       # Environment variables & room limits (PORT, maxParticipantsPerRoom, disconnectGraceMs)
 │       ├── types.ts        # Shared TypeScript interfaces (Role, Participant, VideoState, RoomSnapshot, AckResponse)
-│       ├── validators.ts   # generateRoomCode(), sanitizeUsername(), normalizeRoomId()
-│       ├── Room.ts         # OOP domain model for a room (participants, host promotion, playback state)
+│       ├── validators.ts   # generateRoomCode(), sanitizeUsername(), normalizeRoomId(), parseYouTubeId()
+│       ├── Room.ts         # OOP domain model for a room (participants, host promotion, play/pause/changeVideo)
 │       ├── RoomManager.ts  # OOP registry managing active Room instances in a Map
 │       ├── handlers/
-│       │   └── RoomHandler.ts # Socket.IO event handlers (create_room, join_room, leave_room, disconnect grace)
+│       │   ├── RoomHandler.ts     # Socket.IO room events (create_room, join_room, leave_room, disconnect)
+│       │   └── PlaybackHandler.ts # Socket.IO video events (change_video, play, pause)
 │       └── index.ts        # Express + HTTP + Socket.IO server, auth middleware, /health, static client/dist
 └── client/
     ├── package.json
@@ -49,11 +50,17 @@ Web3Task/
         ├── index.css
         ├── types.ts        # Frontend TypeScript interfaces matching server payloads
         ├── socket.ts       # Stable localStorage userId/username + singleton Socket.IO client
+        ├── utils/
+        │   └── youtube.ts  # parseYouTubeId() helper for pasting YouTube links
         ├── hooks/
-        │   └── useRoom.ts  # Room reducer state machine + socket lifecycle & URL /room/:roomId sync
+        │   ├── useRoom.ts          # Room state, socket listeners, sync_state updates, URL sync
+        │   ├── useYouTubePlayer.ts # Loads YouTube IFrame API once and creates YT.Player
+        │   └── useYouTubeSync.ts   # Applies sync_state with isRemoteUpdate loop guard & emits play/pause
         ├── components/
         │   ├── Landing.tsx         # Create Room & Join Room forms
-        │   ├── RoomPage.tsx        # Room header, copy invite code/link, player placeholder, participant panel
+        │   ├── RoomPage.tsx        # Room header, copy invite code/link, VideoPlayer, participant panel
+        │   ├── VideoUrlInput.tsx   # Paste YouTube URL / ID form
+        │   ├── VideoPlayer.tsx     # 16:9 YouTube player + empty state + Play/Pause sync bar
         │   ├── ParticipantList.tsx # Live list of participants with Host/You/Offline badges
         │   └── Toasts.tsx          # Accessible toast notifications
         └── App.tsx         # Top-level view switcher (Landing vs RoomPage) & Toast container
@@ -78,6 +85,16 @@ Web3Task/
 - `client/src/socket.ts`: Creates and persists a stable `userId` (`synctube_user_id` in `localStorage`) and exports one shared `socket` instance configured with `autoConnect: false`.
 - `client/src/hooks/useRoom.ts`: Manages room UI state via `useReducer`, connects/emits `create_room` / `join_room` / `leave_room`, subscribes to room broadcasts, syncs browser URL to `/room/:roomId`, and auto-rejoins on transient reconnects.
 - `client/src/components/Landing.tsx`, `RoomPage.tsx`, `ParticipantList.tsx`, `Toasts.tsx`: Accessible UI components for creating/joining rooms, copying invite links, viewing live participants/roles, and reading event notifications.
+- `server/src/handlers/PlaybackHandler.ts` (Phase 2): Listens for `change_video`, `play`, and `pause`, validates inputs via `parseYouTubeId()`, updates `Room` video state, and broadcasts `sync_state` to everyone in the room.
+- `client/src/hooks/useYouTubePlayer.ts` & `useYouTubeSync.ts` (Phase 2): Loads YouTube's IFrame API once, syncs incoming `sync_state` updates using an `isRemoteUpdate` flag so remote changes don't bounce back to the server, and emits local `play`/`pause` events.
+- `client/src/components/VideoUrlInput.tsx` & `VideoPlayer.tsx` (Phase 2): Lets users paste any YouTube URL/ID and renders the embedded 16:9 YouTube player with Play/Pause buttons.
+
+### Execution Flow: Play / Pause & Change Video (Phase 2)
+1. User A pastes a YouTube link in `VideoUrlInput.tsx` -> `parseYouTubeId()` extracts the 11-char ID -> emits `change_video`.
+2. `PlaybackHandler` validates the ID again on the server, calls `room.changeVideo(videoId)`, and emits `sync_state` (`videoId`, `playState: 'paused'`, `currentTime: 0`) to the entire room.
+3. Both User A and User B receive `sync_state` in `useRoom.ts` -> `useYouTubeSync.ts` sets `isRemoteUpdate.current = true` and cues the video inside both `YT.Player` instances.
+4. When User A clicks Play, `onStateChange(1)` fires -> `isRemoteUpdate.current` is `false` -> client emits `play` -> server calls `room.play()` and broadcasts `sync_state` (`playState: 'playing'`).
+5. User B's `useYouTubeSync` sees `sync_state`, sets `isRemoteUpdate.current = true` (for 600ms), calls `player.playVideo()`, and ignores YouTube's echo event so no infinite loop occurs.
 
 ### Execution Flow: `create_room` & `join_room`
 1. Client loads `socket.ts` -> reads or generates `userId` in `localStorage` and attaches it to `socket.auth`.
@@ -97,7 +114,7 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `state: VideoState` (`videoId`, `playState`, `currentTime`, `serverTime`)
   - **Host Promotion Rule**: On Host exit, `promoteNextHost()` picks the earliest-joined connected participant (or earliest-joined participant if all are briefly offline) by `joinedAt` ascending.
 
-## 6. API & WebSocket Documentation (Phase 1)
+## 6. API & WebSocket Documentation (Phase 2)
 ### HTTP Endpoints
 - `GET /health` → Returns `{ ok: true, service: "watch-party-server", env, activeRooms, timestamp }`
 
@@ -107,11 +124,19 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `create_room({ username })` → `{ ok: true, roomId, hostId, role, participants, state }`
   - `join_room({ roomId, username })` → `{ ok: true, roomId, hostId, role, participants, state }`
   - `leave_room({})` → `{ ok: true }`
-- **Server → Room Broadcasts**:
+- **Server → Room Broadcasts (Room Events)**:
   - `user_joined`: `{ userId, username, role, participants }`
   - `user_left`: `{ userId, username, participants }`
   - `participants_updated`: `{ participants }` (e.g., when someone reconnects or goes temporarily offline)
   - `host_changed`: `{ newHostId, participants }`
+
+### Socket.IO Playback Events (Phase 2)
+- **Client → Server (with `ack` callback)**:
+  - `change_video({ videoId })` → Extracts/validates 11-char ID, resets time to `0`, pauses video, broadcasts `sync_state`.
+  - `play({})` → Marks `videoState.playState = 'playing'`, broadcasts `sync_state`.
+  - `pause({})` → Saves live time and marks `videoState.playState = 'paused'`, broadcasts `sync_state`.
+- **Server → Room Broadcasts**:
+  - `sync_state`: `{ videoId, playState, currentTime, serverTime }`
 
 ## 7. How to Run the Project
 ```bash

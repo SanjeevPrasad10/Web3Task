@@ -145,4 +145,50 @@ export class Room {
       serverTime: now,
     };
   }
+
+  /**
+   * Loads a new YouTube video and resets playback to paused at 0 seconds.
+   */
+  public changeVideo(videoId: string): SyncStatePayload {
+    const now = Date.now();
+    this.videoState = {
+      videoId,
+      playState: 'paused',
+      currentTime: 0,
+      updatedAt: now,
+    };
+    return this.getSyncState();
+  }
+
+  /**
+   * Marks the room video as playing from its current position.
+   */
+  public play(): SyncStatePayload {
+    if (this.videoState.playState === 'playing') {
+      return this.getSyncState();
+    }
+    const now = Date.now();
+    this.videoState = {
+      videoId: this.videoState.videoId,
+      playState: 'playing',
+      currentTime: this.videoState.currentTime,
+      updatedAt: now,
+    };
+    return this.getSyncState();
+  }
+
+  /**
+   * Marks the room video as paused and saves the live timestamp.
+   */
+  public pause(): SyncStatePayload {
+    const currentLiveTime = this.getSyncState().currentTime;
+    const now = Date.now();
+    this.videoState = {
+      videoId: this.videoState.videoId,
+      playState: 'paused',
+      currentTime: currentLiveTime,
+      updatedAt: now,
+    };
+    return this.getSyncState();
+  }
 }

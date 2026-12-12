@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 const USER_ID_STORAGE_KEY = 'synctube_user_id';
 const USERNAME_STORAGE_KEY = 'synctube_username';
 
+//If the userId already exists in the browser's localstorage then use that ID;
 export function getStableUserId(): string {
   const existing = localStorage.getItem(USER_ID_STORAGE_KEY);
   if (existing && existing.trim().length >= 6) {
@@ -28,7 +29,6 @@ export function saveUsername(name: string): void {
 
 const serverUrl = import.meta.env.VITE_SERVER_URL || undefined;
 
-// Singleton Socket.IO client; connects on demand when entering/creating a room
 export const socket: Socket = io(serverUrl, {
   autoConnect: false,
   auth: {

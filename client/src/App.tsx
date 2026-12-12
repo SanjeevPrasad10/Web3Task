@@ -5,6 +5,8 @@ import { Toasts } from './components/Toasts';
 import { extractRoomCodeFromPath, useRoom } from './hooks/useRoom';
 
 export default function App() {
+
+  
   const {
     connected,
     joining,
@@ -12,11 +14,13 @@ export default function App() {
     myUserId,
     myRole,
     participants,
+    videoState,
     error,
     toasts,
     createRoom,
     joinRoom,
     leaveRoom,
+    pushToast,
     dismissToast,
     clearError,
   } = useRoom();
@@ -42,6 +46,8 @@ export default function App() {
           myRole={myRole}
           connected={connected}
           participants={participants}
+          videoState={videoState}
+          onShowError={(msg) => pushToast(msg, 'error')}
           onLeaveRoom={leaveRoom}
         />
       ) : (
