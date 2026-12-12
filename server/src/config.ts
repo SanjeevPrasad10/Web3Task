@@ -6,4 +6,7 @@ export const config = {
   port: Number(process.env.PORT) || 3001,
   nodeEnv: process.env.NODE_ENV || 'development',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  maxParticipantsPerRoom: 50,
+  maxRooms: 500,
+  disconnectGraceMs: 15_000,
 };

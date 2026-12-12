@@ -3,18 +3,23 @@ import http from 'http';
 import path from 'path';
 import fs from 'fs';
 import cors from 'cors';
+import { Server } from 'socket.io';
 import { config } from './config';
+import { RoomManager } from './RoomManager';
+import { RoomHandler } from './handlers/RoomHandler';
+import type { SocketUserData } from './types';
 
 const app = express();
 const server = http.createServer(app);
 
-// In development, allow Vite (localhost:5173). In production, same origin serves both.
+const corsOrigin =
+  config.nodeEnv === 'production' && !process.env.CLIENT_ORIGIN
+    ? true
+    : config.clientOrigin;
+
 app.use(
   cors({
-    origin:
-      config.nodeEnv === 'production' && !process.env.CLIENT_ORIGIN
-        ? true
-        : config.clientOrigin,
+    origin: corsOrigin,
     credentials: true,
   })
 );
@@ -26,8 +31,32 @@ app.get('/health', (_req, res) => {
     ok: true,
     service: 'watch-party-server',
     env: config.nodeEnv,
+    activeRooms: roomManager.count(),
     timestamp: new Date().toISOString(),
   });
+});
+
+const io = new Server(server, {
+  cors: {
+    origin: corsOrigin,
+    credentials: true,
+  },
+});
+
+const roomManager = new RoomManager();
+
+// Authenticate every socket connection via client's stable handshake userId
+io.use((socket, next) => {
+  const userId = socket.handshake.auth?.userId;
+  if (typeof userId !== 'string' || userId.trim().length < 6 || userId.trim().length > 100) {
+    return next(new Error('Invalid or missing userId in socket auth handshake.'));
+  }
+  (socket.data as SocketUserData).userId = userId.trim();
+  next();
+});
+
+io.on('connection', (socket) => {
+  new RoomHandler(io, roomManager).register(socket);
 });
 
 // Serve built React frontend in production so WebSockets and UI share one origin

@@ -18,7 +18,7 @@
 | Room IDs | `nanoid` (`customAlphabet`) | Short, collision-resistant, human-readable room codes |
 | Deployment | Render (Single Web Service) | Supports persistent WebSockets and serves `client/dist` on the same origin |
 
-## 3. Folder Structure (Current — Phase 0)
+## 3. Folder Structure (Current — Phase 1)
 ```text
 Web3Task/
 ├── package.json            # Root scripts (dev, build, start)
@@ -30,17 +30,33 @@ Web3Task/
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── src/
-│       ├── config.ts       # Environment variables (PORT, NODE_ENV, CLIENT_ORIGIN)
-│       └── index.ts        # Express server + /health + static client/dist serving
+│       ├── config.ts       # Environment variables & room limits (PORT, maxParticipantsPerRoom, disconnectGraceMs)
+│       ├── types.ts        # Shared TypeScript interfaces (Role, Participant, VideoState, RoomSnapshot, AckResponse)
+│       ├── validators.ts   # generateRoomCode(), sanitizeUsername(), normalizeRoomId()
+│       ├── Room.ts         # OOP domain model for a room (participants, host promotion, playback state)
+│       ├── RoomManager.ts  # OOP registry managing active Room instances in a Map
+│       ├── handlers/
+│       │   └── RoomHandler.ts # Socket.IO event handlers (create_room, join_room, leave_room, disconnect grace)
+│       └── index.ts        # Express + HTTP + Socket.IO server, auth middleware, /health, static client/dist
 └── client/
     ├── package.json
     ├── tsconfig.json
     ├── vite.config.ts      # Dev server + proxy for /health and /socket.io
     ├── index.html
     └── src/
+        ├── vite-env.d.ts   # Vite client type declarations (import.meta.env)
         ├── main.tsx
         ├── index.css
-        └── App.tsx         # Phase 0 health-check shell
+        ├── types.ts        # Frontend TypeScript interfaces matching server payloads
+        ├── socket.ts       # Stable localStorage userId/username + singleton Socket.IO client
+        ├── hooks/
+        │   └── useRoom.ts  # Room reducer state machine + socket lifecycle & URL /room/:roomId sync
+        ├── components/
+        │   ├── Landing.tsx         # Create Room & Join Room forms
+        │   ├── RoomPage.tsx        # Room header, copy invite code/link, player placeholder, participant panel
+        │   ├── ParticipantList.tsx # Live list of participants with Host/You/Offline badges
+        │   └── Toasts.tsx          # Accessible toast notifications
+        └── App.tsx         # Top-level view switcher (Landing vs RoomPage) & Toast container
 ```
 
 ## 4. Architecture Explanation
@@ -51,20 +67,51 @@ Web3Task/
 4. Server updates `Room` state and broadcasts `sync_state` to everyone in the room.
 5. Every client's YouTube player updates to match the broadcast.
 
-### Important Files & Responsibilities (Phase 0)
-- `server/src/config.ts`: Reads `PORT`, `NODE_ENV`, and `CLIENT_ORIGIN` via `dotenv`.
-- `server/src/index.ts`: Creates the HTTP + Express app, enables CORS for dev, exposes `GET /health`, and serves `client/dist` in production.
-- `client/vite.config.ts`: Proxies `/health` and `/socket.io` from `:5173` to `:3001` in dev so frontend code can use relative URLs.
-- `client/src/App.tsx`: Verifies the frontend can talk to `/health` on the backend.
+### Important Files & Responsibilities (Phase 1)
+- `server/src/config.ts`: Reads `PORT`, `NODE_ENV`, `CLIENT_ORIGIN` and stores room limits (`maxParticipantsPerRoom: 50`, `maxRooms: 500`, `disconnectGraceMs: 15_000`).
+- `server/src/types.ts`: Defines `Role`, `Participant`, `VideoState`, `RoomSnapshot`, `AckResponse`, and `SocketUserData` so server modules share one contract.
+- `server/src/validators.ts`: Generates unambiguous 6-character room codes (`generateRoomCode()`), cleans usernames (`sanitizeUsername()`), and normalizes room codes (`normalizeRoomId()`).
+- `server/src/Room.ts`: OOP entity holding `id`, `hostId`, `participants` (`Map<string, Participant>`), and `state` (`VideoState`). Handles joins/reconnects (`addOrReconnect`), disconnect flagging (`markDisconnected`), removal (`remove`), and deterministic Host promotion (`promoteNextHost`).
+- `server/src/RoomManager.ts`: OOP service managing all active rooms in a `Map<string, Room>` (`create`, `get`, `delete`, `cleanupEmpty`, `count`).
+- `server/src/handlers/RoomHandler.ts`: Binds Socket.IO events (`create_room`, `join_room`, `leave_room`, `disconnect`), enforces the 15-second disconnect grace timer, tracks `socket.data`, and broadcasts `user_joined`, `user_left`, `participants_updated`, and `host_changed`.
+- `server/src/index.ts`: Creates HTTP + Express + Socket.IO server, validates `socket.handshake.auth.userId` in `io.use()`, exposes `GET /health` with `activeRooms`, and serves `client/dist` in production.
+- `client/src/socket.ts`: Creates and persists a stable `userId` (`synctube_user_id` in `localStorage`) and exports one shared `socket` instance configured with `autoConnect: false`.
+- `client/src/hooks/useRoom.ts`: Manages room UI state via `useReducer`, connects/emits `create_room` / `join_room` / `leave_room`, subscribes to room broadcasts, syncs browser URL to `/room/:roomId`, and auto-rejoins on transient reconnects.
+- `client/src/components/Landing.tsx`, `RoomPage.tsx`, `ParticipantList.tsx`, `Toasts.tsx`: Accessible UI components for creating/joining rooms, copying invite links, viewing live participants/roles, and reading event notifications.
 
-## 5. Database Design
-_(Phase 0 uses in-memory state; Room / Participant / VideoState OOP models will be added in Phase 1.)_
+### Execution Flow: `create_room` & `join_room`
+1. Client loads `socket.ts` -> reads or generates `userId` in `localStorage` and attaches it to `socket.auth`.
+2. User submits name in `Landing.tsx` -> calls `useRoom.createRoom(username)` -> connects socket if disconnected.
+3. Server `io.use()` middleware checks `socket.handshake.auth.userId` (6–100 chars) and stores it on `socket.data.userId`.
+4. Client emits `create_room` with `{ username }` and an acknowledgment callback.
+5. `RoomHandler` calls `roomManager.create(userId, username, socket.id)` -> `Room` registers the creator with `role: 'host'` -> socket joins Socket.IO channel `room:<roomId>` -> server replies via `ack` with `{ ok: true, roomId, hostId, role, participants, state }`.
+6. Client reducer stores the room snapshot, updates URL to `/room/<roomId>`, and renders `RoomPage.tsx`.
+7. When Friend B joins with `<roomId>`, `RoomHandler` calls `room.addOrReconnect()`, adds Friend B (`role: 'participant'`), joins `room:<roomId>`, returns the snapshot to Friend B via `ack`, and broadcasts `user_joined` to Friend A.
 
-## 6. API & WebSocket Documentation
+## 5. In-Memory State Design (OOP Models)
+Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an external database:
+- **`RoomManager`**: `rooms: Map<string, Room>` keyed by 6-character uppercase `roomId` (e.g., `"FQBQMX"`).
+- **`Room`**:
+  - `id: string`, `hostId: string`, `createdAt: number`
+  - `participants: Map<string, Participant>` keyed by `userId` (NOT `socket.id`, so refreshes preserve identity)
+  - `state: VideoState` (`videoId`, `playState`, `currentTime`, `serverTime`)
+  - **Host Promotion Rule**: On Host exit, `promoteNextHost()` picks the earliest-joined connected participant (or earliest-joined participant if all are briefly offline) by `joinedAt` ascending.
+
+## 6. API & WebSocket Documentation (Phase 1)
 ### HTTP Endpoints
-- `GET /health` → Returns `{ ok: true, service: "watch-party-server", env, timestamp }`
+- `GET /health` → Returns `{ ok: true, service: "watch-party-server", env, activeRooms, timestamp }`
 
-_(WebSocket events will be added starting in Phase 1.)_
+### Socket.IO Handshake & Room Events
+- **Handshake Auth**: `auth: { userId: string }` (validated by `io.use()`; must be 6–100 characters).
+- **Client → Server (with `ack` callback)**:
+  - `create_room({ username })` → `{ ok: true, roomId, hostId, role, participants, state }`
+  - `join_room({ roomId, username })` → `{ ok: true, roomId, hostId, role, participants, state }`
+  - `leave_room({})` → `{ ok: true }`
+- **Server → Room Broadcasts**:
+  - `user_joined`: `{ userId, username, role, participants }`
+  - `user_left`: `{ userId, username, participants }`
+  - `participants_updated`: `{ participants }` (e.g., when someone reconnects or goes temporarily offline)
+  - `host_changed`: `{ newHostId, participants }`
 
 ## 7. How to Run the Project
 ```bash

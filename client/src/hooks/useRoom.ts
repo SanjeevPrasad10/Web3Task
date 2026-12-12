@@ -1,0 +1,294 @@
+import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { getStableUserId, saveUsername, socket } from '../socket';
+import type { AckResponse, Participant, Role, RoomSnapshot, ToastItem, VideoState } from '../types';
+
+interface RoomState {
+  connected: boolean;
+  joining: boolean;
+  roomId: string | null;
+  hostId: string | null;
+  participants: Participant[];
+  videoState: VideoState | null;
+  error: string | null;
+  toasts: ToastItem[];
+}
+
+type Action =
+  | { type: 'SET_CONNECTED'; connected: boolean }
+  | { type: 'SET_JOINING'; joining: boolean }
+  | { type: 'SET_ERROR'; error: string | null }
+  | { type: 'ENTERED_ROOM'; snapshot: RoomSnapshot }
+  | { type: 'PARTICIPANTS_UPDATED'; participants: Participant[] }
+  | { type: 'HOST_CHANGED'; newHostId: string; participants: Participant[] }
+  | { type: 'LEFT_ROOM' }
+  | { type: 'ADD_TOAST'; toast: ToastItem }
+  | { type: 'DISMISS_TOAST'; id: string };
+
+const initialState: RoomState = {
+  connected: socket.connected,
+  joining: false,
+  roomId: null,
+  hostId: null,
+  participants: [],
+  videoState: null,
+  error: null,
+  toasts: [],
+};
+
+function reducer(state: RoomState, action: Action): RoomState {
+  switch (action.type) {
+    case 'SET_CONNECTED':
+      return { ...state, connected: action.connected };
+    case 'SET_JOINING':
+      return { ...state, joining: action.joining, error: null };
+    case 'SET_ERROR':
+      return { ...state, joining: false, error: action.error };
+    case 'ENTERED_ROOM':
+      return {
+        ...state,
+        joining: false,
+        error: null,
+        roomId: action.snapshot.roomId,
+        hostId: action.snapshot.hostId,
+        participants: action.snapshot.participants,
+        videoState: action.snapshot.state,
+      };
+    case 'PARTICIPANTS_UPDATED':
+      return { ...state, participants: action.participants };
+    case 'HOST_CHANGED':
+      return {
+        ...state,
+        hostId: action.newHostId,
+        participants: action.participants,
+      };
+    case 'LEFT_ROOM':
+      return {
+        ...state,
+        joining: false,
+        roomId: null,
+        hostId: null,
+        participants: [],
+        videoState: null,
+      };
+    case 'ADD_TOAST':
+      return {
+        ...state,
+        toasts: [...state.toasts.slice(-3), action.toast],
+      };
+    case 'DISMISS_TOAST':
+      return {
+        ...state,
+        toasts: state.toasts.filter((t) => t.id !== action.id),
+      };
+    default:
+      return state;
+  }
+}
+
+export function extractRoomCodeFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/room\/([A-Za-z0-9]{4,12})\/?$/);
+  return match ? match[1].toUpperCase() : null;
+}
+
+export function useRoom() {
+  const [state, dispatch] = useReducer(reducer, initialState);
+  const myUserId = getStableUserId();
+  const activeSessionRef = useRef<{ roomId: string; username: string } | null>(null);
+
+  const pushToast = useCallback((message: string, variant: ToastItem['variant'] = 'info') => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    dispatch({ type: 'ADD_TOAST', toast: { id, message, variant } });
+    setTimeout(() => {
+      dispatch({ type: 'DISMISS_TOAST', id });
+    }, 4000);
+  }, []);
+
+  const ensureSocketConnected = useCallback((): Promise<void> => {
+    if (socket.connected) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const onConnect = () => {
+        cleanup();
+        resolve();
+      };
+      const onError = (err: Error) => {
+        cleanup();
+        reject(err);
+      };
+      const cleanup = () => {
+        socket.off('connect', onConnect);
+        socket.off('connect_error', onError);
+      };
+      socket.once('connect', onConnect);
+      socket.once('connect_error', onError);
+      socket.connect();
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleConnect = () => {
+      dispatch({ type: 'SET_CONNECTED', connected: true });
+      // Auto-rejoin active room after a transient socket reconnect
+      if (activeSessionRef.current) {
+        const { roomId, username } = activeSessionRef.current;
+        socket.emit('join_room', { roomId, username }, (res: AckResponse<RoomSnapshot>) => {
+          if (res.ok) {
+            dispatch({ type: 'ENTERED_ROOM', snapshot: res });
+          } else {
+            activeSessionRef.current = null;
+            dispatch({ type: 'LEFT_ROOM' });
+            dispatch({ type: 'SET_ERROR', error: res.error });
+            window.history.replaceState(null, '', '/');
+          }
+        });
+      }
+    };
+
+    const handleDisconnect = () => {
+      dispatch({ type: 'SET_CONNECTED', connected: false });
+      if (activeSessionRef.current) {
+        pushToast('Connection lost. Reconnecting...', 'info');
+      }
+    };
+
+    const handleUserJoined = (payload: {
+      userId: string;
+      username: string;
+      participants: Participant[];
+    }) => {
+      dispatch({ type: 'PARTICIPANTS_UPDATED', participants: payload.participants });
+      if (payload.userId !== myUserId) {
+        pushToast(`${payload.username} joined the room`, 'info');
+      }
+    };
+
+    const handleUserLeft = (payload: {
+      userId: string;
+      username: string;
+      participants: Participant[];
+    }) => {
+      dispatch({ type: 'PARTICIPANTS_UPDATED', participants: payload.participants });
+      if (payload.userId !== myUserId) {
+        pushToast(`${payload.username} left the room`, 'info');
+      }
+    };
+
+    const handleParticipantsUpdated = (payload: { participants: Participant[] }) => {
+      dispatch({ type: 'PARTICIPANTS_UPDATED', participants: payload.participants });
+    };
+
+    const handleHostChanged = (payload: {
+      newHostId: string;
+      participants: Participant[];
+    }) => {
+      dispatch({
+        type: 'HOST_CHANGED',
+        newHostId: payload.newHostId,
+        participants: payload.participants,
+      });
+      const newHost = payload.participants.find((p) => p.userId === payload.newHostId);
+      if (newHost) {
+        pushToast(
+          newHost.userId === myUserId
+            ? 'You are now the Host'
+            : `${newHost.username} is now the Host`,
+          'info'
+        );
+      }
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('user_joined', handleUserJoined);
+    socket.on('user_left', handleUserLeft);
+    socket.on('participants_updated', handleParticipantsUpdated);
+    socket.on('host_changed', handleHostChanged);
+
+    return () => {
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('user_joined', handleUserJoined);
+      socket.off('user_left', handleUserLeft);
+      socket.off('participants_updated', handleParticipantsUpdated);
+      socket.off('host_changed', handleHostChanged);
+    };
+  }, [myUserId, pushToast]);
+
+  const createRoom = useCallback(
+    async (username: string) => {
+      dispatch({ type: 'SET_JOINING', joining: true });
+      try {
+        await ensureSocketConnected();
+        socket.emit('create_room', { username }, (res: AckResponse<RoomSnapshot>) => {
+          if (!res.ok) {
+            dispatch({ type: 'SET_ERROR', error: res.error });
+            return;
+          }
+          saveUsername(username.trim());
+          activeSessionRef.current = { roomId: res.roomId, username: username.trim() };
+          window.history.pushState(null, '', `/room/${res.roomId}`);
+          dispatch({ type: 'ENTERED_ROOM', snapshot: res });
+          pushToast(`Room ${res.roomId} created`, 'success');
+        });
+      } catch {
+        dispatch({ type: 'SET_ERROR', error: 'Could not connect to WebSocket server.' });
+      }
+    },
+    [ensureSocketConnected, pushToast]
+  );
+
+  const joinRoom = useCallback(
+    async (roomId: string, username: string) => {
+      dispatch({ type: 'SET_JOINING', joining: true });
+      try {
+        await ensureSocketConnected();
+        socket.emit('join_room', { roomId, username }, (res: AckResponse<RoomSnapshot>) => {
+          if (!res.ok) {
+            dispatch({ type: 'SET_ERROR', error: res.error });
+            return;
+          }
+          saveUsername(username.trim());
+          activeSessionRef.current = { roomId: res.roomId, username: username.trim() };
+          window.history.pushState(null, '', `/room/${res.roomId}`);
+          dispatch({ type: 'ENTERED_ROOM', snapshot: res });
+        });
+      } catch {
+        dispatch({ type: 'SET_ERROR', error: 'Could not connect to WebSocket server.' });
+      }
+    },
+    [ensureSocketConnected]
+  );
+
+  const leaveRoom = useCallback(() => {
+    const roomId = state.roomId;
+    activeSessionRef.current = null;
+    if (roomId && socket.connected) {
+      socket.emit('leave_room', { roomId }, () => {
+        // Server acknowledged leave
+      });
+    }
+    window.history.pushState(null, '', '/');
+    dispatch({ type: 'LEFT_ROOM' });
+  }, [state.roomId]);
+
+  const dismissToast = useCallback((id: string) => {
+    dispatch({ type: 'DISMISS_TOAST', id });
+  }, []);
+
+  const clearError = useCallback(() => {
+    dispatch({ type: 'SET_ERROR', error: null });
+  }, []);
+
+  const currentParticipant = state.participants.find((p) => p.userId === myUserId);
+  const myRole: Role = currentParticipant?.role || 'participant';
+
+  return {
+    ...state,
+    myUserId,
+    myRole,
+    createRoom,
+    joinRoom,
+    leaveRoom,
+    dismissToast,
+    clearError,
+  };
+}
