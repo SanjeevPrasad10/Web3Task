@@ -9,6 +9,7 @@ interface RoomState {
   hostId: string | null;
   participants: Participant[];
   videoState: VideoState | null;
+  videoReceivedAt: number | null;
   error: string | null;
   toasts: ToastItem[];
 }
@@ -17,10 +18,10 @@ type Action =
   | { type: 'SET_CONNECTED'; connected: boolean }
   | { type: 'SET_JOINING'; joining: boolean }
   | { type: 'SET_ERROR'; error: string | null }
-  | { type: 'ENTERED_ROOM'; snapshot: RoomSnapshot }
+  | { type: 'ENTERED_ROOM'; snapshot: RoomSnapshot; receivedAt: number }
   | { type: 'PARTICIPANTS_UPDATED'; participants: Participant[] }
   | { type: 'HOST_CHANGED'; newHostId: string; participants: Participant[] }
-  | { type: 'SYNC_STATE'; videoState: VideoState }
+  | { type: 'SYNC_STATE'; videoState: VideoState; receivedAt: number }
   | { type: 'LEFT_ROOM' }
   | { type: 'ADD_TOAST'; toast: ToastItem }
   | { type: 'DISMISS_TOAST'; id: string };
@@ -32,6 +33,7 @@ const initialState: RoomState = {
   hostId: null,
   participants: [],
   videoState: null,
+  videoReceivedAt: null,
   error: null,
   toasts: [],
 };
@@ -53,6 +55,7 @@ function reducer(state: RoomState, action: Action): RoomState {
         hostId: action.snapshot.hostId,
         participants: action.snapshot.participants,
         videoState: action.snapshot.state,
+        videoReceivedAt: action.receivedAt,
       };
     case 'PARTICIPANTS_UPDATED':
       return { ...state, participants: action.participants };
@@ -66,6 +69,7 @@ function reducer(state: RoomState, action: Action): RoomState {
       return {
         ...state,
         videoState: action.videoState,
+        videoReceivedAt: action.receivedAt,
       };
     case 'LEFT_ROOM':
       return {
@@ -75,6 +79,7 @@ function reducer(state: RoomState, action: Action): RoomState {
         hostId: null,
         participants: [],
         videoState: null,
+        videoReceivedAt: null,
       };
     case 'ADD_TOAST':
       return {
@@ -138,7 +143,7 @@ export function useRoom() {
         const { roomId, username } = activeSessionRef.current;
         socket.emit('join_room', { roomId, username }, (res: AckResponse<RoomSnapshot>) => {
           if (res.ok) {
-            dispatch({ type: 'ENTERED_ROOM', snapshot: res });
+            dispatch({ type: 'ENTERED_ROOM', snapshot: res, receivedAt: Date.now() });
           } else {
             activeSessionRef.current = null;
             dispatch({ type: 'LEFT_ROOM' });
@@ -203,7 +208,7 @@ export function useRoom() {
     };
 
     const handleSyncState = (payload: VideoState) => {
-      dispatch({ type: 'SYNC_STATE', videoState: payload });
+      dispatch({ type: 'SYNC_STATE', videoState: payload, receivedAt: Date.now() });
     };
 
     const handleSocketError = (payload: { code?: string; message: string }) => {
@@ -244,7 +249,7 @@ export function useRoom() {
           saveUsername(username.trim());
           activeSessionRef.current = { roomId: res.roomId, username: username.trim() };
           window.history.pushState(null, '', `/room/${res.roomId}`);
-          dispatch({ type: 'ENTERED_ROOM', snapshot: res });
+          dispatch({ type: 'ENTERED_ROOM', snapshot: res, receivedAt: Date.now() });
           pushToast(`Room ${res.roomId} created`, 'success');
         });
       } catch {
@@ -267,7 +272,7 @@ export function useRoom() {
           saveUsername(username.trim());
           activeSessionRef.current = { roomId: res.roomId, username: username.trim() };
           window.history.pushState(null, '', `/room/${res.roomId}`);
-          dispatch({ type: 'ENTERED_ROOM', snapshot: res });
+          dispatch({ type: 'ENTERED_ROOM', snapshot: res, receivedAt: Date.now() });
         });
       } catch {
         dispatch({ type: 'SET_ERROR', error: 'Could not connect to WebSocket server.' });

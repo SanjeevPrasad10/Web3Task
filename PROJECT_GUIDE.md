@@ -18,7 +18,7 @@
 | Room IDs | `nanoid` (`customAlphabet`) | Short, collision-resistant, human-readable room codes |
 | Deployment | Render (Single Web Service) | Supports persistent WebSockets and serves `client/dist` on the same origin |
 
-## 3. Folder Structure (Current — Phase 2)
+## 3. Folder Structure (Current — Phase 3)
 ```text
 Web3Task/
 ├── package.json            # Root scripts (dev, build, start)
@@ -85,9 +85,14 @@ Web3Task/
 - `client/src/socket.ts`: Creates and persists a stable `userId` (`synctube_user_id` in `localStorage`) and exports one shared `socket` instance configured with `autoConnect: false`.
 - `client/src/hooks/useRoom.ts`: Manages room UI state via `useReducer`, connects/emits `create_room` / `join_room` / `leave_room`, subscribes to room broadcasts, syncs browser URL to `/room/:roomId`, and auto-rejoins on transient reconnects.
 - `client/src/components/Landing.tsx`, `RoomPage.tsx`, `ParticipantList.tsx`, `Toasts.tsx`: Accessible UI components for creating/joining rooms, copying invite links, viewing live participants/roles, and reading event notifications.
-- `server/src/handlers/PlaybackHandler.ts` (Phase 2): Listens for `change_video`, `play`, and `pause`, validates inputs via `parseYouTubeId()`, updates `Room` video state, and broadcasts `sync_state` to everyone in the room.
-- `client/src/hooks/useYouTubePlayer.ts` & `useYouTubeSync.ts` (Phase 2): Loads YouTube's IFrame API once, syncs incoming `sync_state` updates using an `isRemoteUpdate` flag so remote changes don't bounce back to the server, and emits local `play`/`pause` events.
-- `client/src/components/VideoUrlInput.tsx` & `VideoPlayer.tsx` (Phase 2): Lets users paste any YouTube URL/ID and renders the embedded 16:9 YouTube player with Play/Pause buttons.
+- `server/src/handlers/PlaybackHandler.ts` (Phase 2–3): Listens for `change_video`, `play`, `pause`, `seek`, and `host_heartbeat`, validates inputs, updates `Room` video state, and broadcasts `sync_state`.
+- `client/src/hooks/useYouTubePlayer.ts` & `useYouTubeSync.ts` (Phase 2–3): Loads YouTube's IFrame API once, applies `sync_state` with the `isRemoteUpdate` loop guard, polls `getCurrentTime()` every 500ms to detect manual seeks, sends 5s Host heartbeats, corrects drift > 1s, and handles late-joiner timestamps.
+- `client/src/components/VideoUrlInput.tsx` & `VideoPlayer.tsx` (Phase 2–3): Lets users paste any YouTube URL/ID, renders the 16:9 YouTube player with live `MM:SS` time, `-10s` / `+10s`, Play/Pause buttons, and an autoplay-helper overlay if blocked.
+
+### Execution Flow: Seek, Late Join & Drift Sync (Phase 3)
+1. **Manual Seek:** When a user drags YouTube's timeline bar (or clicks `-10s`/`+10s`), the 500ms poll in `useYouTubeSync.ts` notices `|currentTime - expectedTime| > 1.5s` and emits `seek { time }`. `PlaybackHandler` updates `Room.seek(time)` and broadcasts `sync_state` so everyone jumps together.
+2. **Late Joiner:** When Window C joins mid-video, `Room.getSyncState()` computes `currentTime + (Date.now() - updatedAt) / 1000`. Window C tracks `videoReceivedAt` while YouTube's iframe initializes, adds those elapsed load seconds + `0.15s` network allowance, and loads directly into the live position.
+3. **Drift Correction:** Every 5 seconds the Host emits `host_heartbeat`. The server emits live `sync_state` to other viewers; viewers call `seekTo()` only if their difference exceeds `1.0s` (and skip while buffering).
 
 ### Execution Flow: Play / Pause & Change Video (Phase 2)
 1. User A pastes a YouTube link in `VideoUrlInput.tsx` -> `parseYouTubeId()` extracts the 11-char ID -> emits `change_video`.
@@ -114,7 +119,7 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `state: VideoState` (`videoId`, `playState`, `currentTime`, `serverTime`)
   - **Host Promotion Rule**: On Host exit, `promoteNextHost()` picks the earliest-joined connected participant (or earliest-joined participant if all are briefly offline) by `joinedAt` ascending.
 
-## 6. API & WebSocket Documentation (Phase 2)
+## 6. API & WebSocket Documentation (Phase 3)
 ### HTTP Endpoints
 - `GET /health` → Returns `{ ok: true, service: "watch-party-server", env, activeRooms, timestamp }`
 
@@ -130,11 +135,13 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `participants_updated`: `{ participants }` (e.g., when someone reconnects or goes temporarily offline)
   - `host_changed`: `{ newHostId, participants }`
 
-### Socket.IO Playback Events (Phase 2)
+### Socket.IO Playback Events (Phase 2–3)
 - **Client → Server (with `ack` callback)**:
   - `change_video({ videoId })` → Extracts/validates 11-char ID, resets time to `0`, pauses video, broadcasts `sync_state`.
   - `play({})` → Marks `videoState.playState = 'playing'`, broadcasts `sync_state`.
   - `pause({})` → Saves live time and marks `videoState.playState = 'paused'`, broadcasts `sync_state`.
+  - `seek({ time })` → Validates `time >= 0`, saves new reference timestamp, broadcasts `sync_state`.
+  - `host_heartbeat({ currentTime, playState })` → Host sends every 5s; server relays live `sync_state` to other viewers (`socket.to(roomId)`).
 - **Server → Room Broadcasts**:
   - `sync_state`: `{ videoId, playState, currentTime, serverTime }`
 

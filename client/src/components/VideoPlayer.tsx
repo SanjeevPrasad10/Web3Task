@@ -1,16 +1,28 @@
 import { useRef } from 'react';
-import { Pause, Play, Tv } from 'lucide-react';
+import { Pause, Play, RotateCcw, RotateCw, Tv, Volume2 } from 'lucide-react';
 import { useYouTubePlayer } from '../hooks/useYouTubePlayer';
 import { useYouTubeSync } from '../hooks/useYouTubeSync';
-import type { VideoState } from '../types';
+import type { Role, VideoState } from '../types';
 import { VideoUrlInput } from './VideoUrlInput';
 
 interface VideoPlayerProps {
   videoState: VideoState | null;
+  videoReceivedAt: number | null;
+  myRole: Role;
   onError?: (message: string) => void;
 }
 
-export function VideoPlayer({ videoState, onError }: VideoPlayerProps) {
+/**
+ * Formats seconds into MM:SS (e.g. 75 -> "01:15").
+ */
+function formatTime(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stateHandlerRef = useRef<(code: number) => void>(() => {});
 
@@ -18,12 +30,16 @@ export function VideoPlayer({ videoState, onError }: VideoPlayerProps) {
     stateHandlerRef.current(code);
   });
 
-  const { handlePlayerStateChange, sendPlay, sendPause, sendChangeVideo } = useYouTubeSync(
-    playerRef,
-    isReady,
-    videoState,
-    onError
-  );
+  const {
+    displayTime,
+    autoplayBlocked,
+    handlePlayerStateChange,
+    sendPlay,
+    sendPause,
+    sendSeek,
+    sendChangeVideo,
+    joinLivePlayback,
+  } = useYouTubeSync(playerRef, isReady, videoState, videoReceivedAt, myRole, onError);
 
   stateHandlerRef.current = handlePlayerStateChange;
 
@@ -49,25 +65,68 @@ export function VideoPlayer({ videoState, onError }: VideoPlayerProps) {
             </p>
           </div>
         )}
+
+        {hasVideo && autoplayBlocked && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/80 p-6 text-center backdrop-blur-xs">
+            <p className="mb-3 text-sm text-slate-200">
+              Your browser paused autoplay until you interact with the player.
+            </p>
+            <button
+              type="button"
+              onClick={joinLivePlayback}
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 px-5 text-base font-semibold text-white transition-colors cursor-pointer"
+            >
+              <Volume2 className="h-5 w-5" />
+              <span>Join Playback in Sync</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Simple Play/Pause sync bar */}
+      {/* Simple Play/Pause/Seek sync bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 px-4 py-3">
-        <div className="text-sm text-slate-300">
+        <div className="flex items-center gap-3 text-sm text-slate-300">
           {hasVideo ? (
-            <span>
-              Status:{' '}
-              <strong className={isPlaying ? 'text-emerald-400' : 'text-amber-300'}>
-                {isPlaying ? 'Playing' : 'Paused'}
-              </strong>{' '}
-              <span className="text-xs text-slate-500 font-mono">({videoState?.videoId})</span>
-            </span>
+            <>
+              <span>
+                Status:{' '}
+                <strong className={isPlaying ? 'text-emerald-400' : 'text-amber-300'}>
+                  {isPlaying ? 'Playing' : 'Paused'}
+                </strong>
+              </span>
+              <span className="rounded-md bg-slate-950 border border-slate-800 px-2 py-0.5 font-mono text-xs text-slate-200">
+                {formatTime(displayTime)}
+              </span>
+              <span className="text-xs text-slate-500 font-mono hidden sm:inline">
+                ({videoState?.videoId})
+              </span>
+            </>
           ) : (
             <span className="text-slate-400">Waiting for someone to load a video</span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!hasVideo}
+            onClick={() => sendSeek(displayTime - 10)}
+            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-slate-200 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>-10s</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!hasVideo}
+            onClick={() => sendSeek(displayTime + 10)}
+            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-slate-200 transition-colors cursor-pointer"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            <span>+10s</span>
+          </button>
+
           <button
             type="button"
             disabled={!hasVideo}

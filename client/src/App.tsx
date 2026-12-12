@@ -15,6 +15,7 @@ export default function App() {
     myRole,
     participants,
     videoState,
+    videoReceivedAt,
     error,
     toasts,
     createRoom,
@@ -47,6 +48,7 @@ export default function App() {
           connected={connected}
           participants={participants}
           videoState={videoState}
+          videoReceivedAt={videoReceivedAt}
           onShowError={(msg) => pushToast(msg, 'error')}
           onLeaveRoom={leaveRoom}
         />

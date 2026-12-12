@@ -192,4 +192,20 @@ export class Room {
     };
     return this.getSyncState();
   }
+
+  /**
+   * Jumps playback to a specific timestamp in seconds.
+   * Keeps the current playState ('playing' or 'paused').
+   */
+  public seek(time: number): SyncStatePayload {
+    const safeTime = Math.max(0, time);
+    const now = Date.now();
+    this.videoState = {
+      videoId: this.videoState.videoId,
+      playState: this.videoState.playState,
+      currentTime: safeTime,
+      updatedAt: now,
+    };
+    return this.getSyncState();
+  }
 }

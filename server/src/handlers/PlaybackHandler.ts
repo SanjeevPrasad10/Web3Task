@@ -31,6 +31,17 @@ export class PlaybackHandler {
     socket.on('pause', (_payload: unknown, ack?: (res: AckResponse) => void) => {
       this.handlePause(socket, ack);
     });
+
+    socket.on('seek', (payload: { time?: unknown }, ack?: (res: AckResponse) => void) => {
+      this.handleSeek(socket, payload, ack);
+    });
+
+    socket.on(
+      'host_heartbeat',
+      (payload: { currentTime?: unknown; playState?: unknown }) => {
+        this.handleHeartbeat(socket, payload);
+      }
+    );
   }
 
   /**
@@ -127,5 +138,54 @@ export class PlaybackHandler {
     if (ack) {
       ack({ ok: true });
     }
+  }
+
+  private handleSeek(
+    socket: Socket,
+    payload: { time?: unknown },
+    ack?: (res: AckResponse) => void
+  ): void {
+    const context = this.getRoomForSocket(socket);
+    if (!context) {
+      this.sendError(socket, 'You must join a room first.', ack);
+      return;
+    }
+
+    if (!context.room.videoState.videoId) {
+      this.sendError(socket, 'Load a YouTube video first.', ack);
+      return;
+    }
+
+    const time = payload?.time;
+    if (typeof time !== 'number' || !Number.isFinite(time) || time < 0) {
+      this.sendError(socket, 'Seek time must be a valid non-negative number.', ack);
+      return;
+    }
+
+    const newState = context.room.seek(time);
+    this.io.to(context.room.id).emit('sync_state', newState);
+
+    if (ack) {
+      ack({ ok: true });
+    }
+  }
+
+  private handleHeartbeat(
+    socket: Socket,
+    _payload: { currentTime?: unknown; playState?: unknown }
+  ): void {
+    const context = this.getRoomForSocket(socket);
+    if (!context || !context.room.videoState.videoId) {
+      return;
+    }
+
+    // Only relay from the room's Host so multiple tabs don't spam heartbeats
+    if (context.participant.role !== 'host') {
+      return;
+    }
+
+    // Send live server-computed time to all other viewers for drift correction
+    const liveState = context.room.getSyncState();
+    socket.to(context.room.id).emit('sync_state', liveState);
   }
 }

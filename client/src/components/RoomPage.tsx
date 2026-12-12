@@ -11,6 +11,7 @@ interface RoomPageProps {
   connected: boolean;
   participants: Participant[];
   videoState: VideoState | null;
+  videoReceivedAt: number | null;
   onShowError: (message: string) => void;
   onLeaveRoom: () => void;
 }
@@ -22,6 +23,7 @@ export function RoomPage({
   connected,
   participants,
   videoState,
+  videoReceivedAt,
   onShowError,
   onLeaveRoom,
 }: RoomPageProps) {
@@ -92,7 +94,12 @@ export function RoomPage({
 
       <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-[1fr_340px]">
         <section className="flex flex-col gap-4">
-          <VideoPlayer videoState={videoState} onError={onShowError} />
+          <VideoPlayer
+            videoState={videoState}
+            videoReceivedAt={videoReceivedAt}
+            myRole={myRole}
+            onError={onShowError}
+          />
         </section>
 
         <aside className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 h-fit">
