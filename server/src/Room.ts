@@ -106,10 +106,11 @@ export class Room {
     const connectedOthers = candidates.filter((p) => p.connected);
     const anyMods = candidates.filter((p) => p.role === 'moderator');
 
-    const nextHost = connectedMods[0] || connectedOthers[0] || anyMods[0] || candidates[0];
+    const nextHost
+     = connectedMods[0] || connectedOthers[0] || anyMods[0] || candidates[0];
     nextHost.role = 'host';
     this.hostId = nextHost.userId;
-
+ 
     return { oldHostId, newHost: { ...nextHost } };
   }
 
