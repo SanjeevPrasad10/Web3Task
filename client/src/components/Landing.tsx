@@ -70,26 +70,26 @@ export function Landing({
   };
 
   return (
-    <main className="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-8 shadow-2xl">
+    <main className="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-[#FBF8F3] text-[#1E1B18]">
+      <div className="w-full max-w-lg rounded-2xl border border-[#E5DDD0] bg-[#F2ECE1] p-6 sm:p-8 shadow-md">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#C84B31]/15 border border-[#C84B31]/30 text-[#C84B31]">
             <Play className="h-5 w-5 fill-current" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#1E1B18]">
               SyncTube Watch Party
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-[#6B6257]">
               Watch YouTube videos together in real-time sync
             </p>
           </div>
         </div>
 
         {initialRoomCode && (
-          <div className="mt-5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-sm text-indigo-200">
+          <div className="mt-5 rounded-xl border border-[#2A6F68]/30 bg-[#2A6F68]/10 px-4 py-3 text-sm text-[#1E1B18]">
             You were invited to room{' '}
-            <span className="font-mono font-bold text-white">{initialRoomCode}</span>. Enter your
+            <span className="font-mono font-bold text-[#2A6F68]">{initialRoomCode}</span>. Enter your
             name below to join.
           </div>
         )}
@@ -98,7 +98,7 @@ export function Landing({
           <div
             role="alert"
             aria-live="assertive"
-            className="mt-5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+            className="mt-5 rounded-xl border border-[#C84B31]/40 bg-[#C84B31]/10 px-4 py-3 text-sm text-[#9F331D]"
           >
             {displayError}
           </div>
@@ -108,9 +108,9 @@ export function Landing({
           <div>
             <label
               htmlFor="display-name"
-              className="block text-sm font-medium text-slate-200 mb-1.5"
+              className="block text-sm font-medium text-[#1E1B18] mb-1.5"
             >
-              Your Display Name <span className="text-rose-400" aria-hidden="true">*</span>
+              Your Display Name <span className="text-[#C84B31]" aria-hidden="true">*</span>
             </label>
             <input
               id="display-name"
@@ -126,16 +126,16 @@ export function Landing({
               spellCheck={false}
               placeholder="e.g. Sanjeev"
               aria-invalid={Boolean(displayError)}
-              className="w-full min-h-12 rounded-xl border border-slate-700 bg-slate-950 px-4 text-base text-white placeholder:text-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              className="w-full min-h-12 rounded-xl border border-[#E5DDD0] bg-[#FBF8F3] px-4 text-base text-[#1E1B18] placeholder:text-[#8A8075] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C84B31]"
             />
-            <p className="mt-1 text-xs text-slate-500">1–30 characters visible to others in the room.</p>
+            <p className="mt-1 text-xs text-[#6B6257]">1–30 characters visible to others in the room.</p>
           </div>
 
           {!initialRoomCode && (
             <button
               type="submit"
               disabled={joining}
-              className="w-full min-h-12 flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-60 px-4 font-semibold text-white transition-colors cursor-pointer"
+              className="w-full min-h-12 flex items-center justify-center gap-2 rounded-xl bg-[#C84B31] hover:bg-[#B23E26] disabled:opacity-60 px-4 font-semibold text-white transition-colors cursor-pointer"
             >
               <Sparkles className="h-4 w-4" />
               {joining ? 'Creating room...' : 'Create Watch Room'}
@@ -144,11 +144,11 @@ export function Landing({
         </form>
 
         <div className="my-6 flex items-center gap-3">
-          <div className="h-px flex-1 bg-slate-800" />
-          <span className="text-xs uppercase tracking-wider text-slate-500">
+          <div className="h-px flex-1 bg-[#E5DDD0]" />
+          <span className="text-xs uppercase tracking-wider text-[#6B6257]">
             {initialRoomCode ? 'Join Invited Room' : 'Or join with code'}
           </span>
-          <div className="h-px flex-1 bg-slate-800" />
+          <div className="h-px flex-1 bg-[#E5DDD0]" />
         </div>
 
         <form onSubmit={handleJoin} className="flex flex-col sm:flex-row gap-3">
@@ -167,13 +167,13 @@ export function Landing({
               autoCapitalize="characters"
               spellCheck={false}
               placeholder="Enter code (e.g. XK92PA)"
-              className="w-full min-h-12 rounded-xl border border-slate-700 bg-slate-950 px-4 font-mono text-base uppercase tracking-wider text-white placeholder:text-slate-500 placeholder:font-sans placeholder:normal-case placeholder:tracking-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="w-full min-h-12 rounded-xl border border-[#E5DDD0] bg-[#FBF8F3] px-4 font-mono text-base uppercase tracking-wider text-[#1E1B18] placeholder:text-[#8A8075] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2A6F68]"
             />
           </div>
           <button
             type="submit"
             disabled={joining}
-            className="min-h-12 flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 px-5 font-semibold text-white transition-colors cursor-pointer"
+            className="min-h-12 flex items-center justify-center gap-2 rounded-xl bg-[#2A6F68] hover:bg-[#225A54] disabled:opacity-60 px-5 font-semibold text-white transition-colors cursor-pointer"
           >
             <Users className="h-4 w-4" />
             <span>{joining ? 'Joining...' : 'Join'}</span>

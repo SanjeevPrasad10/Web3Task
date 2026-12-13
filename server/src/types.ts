@@ -47,6 +47,7 @@ export interface RoomSnapshot {
   participants: Participant[];
   state: SyncStatePayload;
   requests?: ActionRequest[];
+  chat?: ChatMessage[];
 }
 
 export type AckResponse<T = Record<string, unknown>> =

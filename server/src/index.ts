@@ -6,10 +6,12 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { config } from './config';
 import { RoomManager } from './RoomManager';
+import { ChatHandler } from './handlers/ChatHandler';
 import { PlaybackHandler } from './handlers/PlaybackHandler';
 import { RequestHandler } from './handlers/RequestHandler';
 import { RoleHandler } from './handlers/RoleHandler';
 import { RoomHandler } from './handlers/RoomHandler';
+import { attachSocketRateLimiter } from './rateLimit';
 import type { SocketUserData } from './types';
 
 const app = express();
@@ -59,10 +61,12 @@ io.use((socket, next) => {
 });
 
 io.on('connection', (socket) => {
+  attachSocketRateLimiter(socket);
   new RoomHandler(io, roomManager).register(socket);
   new PlaybackHandler(io, roomManager).register(socket);
   new RoleHandler(io, roomManager).register(socket);
   new RequestHandler(io, roomManager).register(socket);
+  new ChatHandler(io, roomManager).register(socket);
 });
 
 // Serve built React frontend in production so WebSockets and UI share one origin

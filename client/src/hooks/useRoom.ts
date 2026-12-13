@@ -3,6 +3,7 @@ import { getStableUserId, saveUsername, socket } from '../socket';
 import type {
   AckResponse,
   ActionRequest,
+  ChatMessage,
   Participant,
   Role,
   RoomSnapshot,
@@ -19,6 +20,7 @@ interface RoomState {
   videoState: VideoState | null;
   videoReceivedAt: number | null;
   requests: ActionRequest[];
+  chatMessages: ChatMessage[];
   error: string | null;
   toasts: ToastItem[];
 }
@@ -35,6 +37,7 @@ type Action =
   | { type: 'REMOVE_REQUEST'; requestId: string }
   | { type: 'CLEAR_USER_REQUESTS'; userId: string }
   | { type: 'KEEP_OWN_REQUESTS'; userId: string }
+  | { type: 'ADD_CHAT_MESSAGE'; message: ChatMessage }
   | { type: 'LEFT_ROOM' }
   | { type: 'ADD_TOAST'; toast: ToastItem }
   | { type: 'DISMISS_TOAST'; id: string };
@@ -48,6 +51,7 @@ const initialState: RoomState = {
   videoState: null,
   videoReceivedAt: null,
   requests: [],
+  chatMessages: [],
   error: null,
   toasts: [],
 };
@@ -71,6 +75,7 @@ function reducer(state: RoomState, action: Action): RoomState {
         videoState: action.snapshot.state,
         videoReceivedAt: action.receivedAt,
         requests: action.snapshot.requests || [],
+        chatMessages: action.snapshot.chat || [],
       };
     case 'PARTICIPANTS_UPDATED':
       return { ...state, participants: action.participants };
@@ -113,6 +118,16 @@ function reducer(state: RoomState, action: Action): RoomState {
         ...state,
         requests: state.requests.filter((r) => r.fromUserId === action.userId),
       };
+    case 'ADD_CHAT_MESSAGE': {
+      const exists = state.chatMessages.some((m) => m.id === action.message.id);
+      if (exists) {
+        return state;
+      }
+      return {
+        ...state,
+        chatMessages: [...state.chatMessages.slice(-99), action.message],
+      };
+    }
     case 'LEFT_ROOM':
       return {
         ...state,
@@ -123,6 +138,7 @@ function reducer(state: RoomState, action: Action): RoomState {
         videoState: null,
         videoReceivedAt: null,
         requests: [],
+        chatMessages: [],
       };
     case 'ADD_TOAST':
       return {
@@ -316,6 +332,10 @@ export function useRoom() {
       }
     };
 
+    const handleChatMessage = (message: ChatMessage) => {
+      dispatch({ type: 'ADD_CHAT_MESSAGE', message });
+    };
+
     const handleSocketError = (payload: { code?: string; message: string }) => {
       pushToast(payload.message || 'Something went wrong', 'error');
     };
@@ -332,6 +352,7 @@ export function useRoom() {
     socket.on('sync_state', handleSyncState);
     socket.on('action_requested', handleActionRequested);
     socket.on('request_resolved', handleRequestResolved);
+    socket.on('chat_message', handleChatMessage);
     socket.on('error', handleSocketError);
 
     return () => {
@@ -347,6 +368,7 @@ export function useRoom() {
       socket.off('sync_state', handleSyncState);
       socket.off('action_requested', handleActionRequested);
       socket.off('request_resolved', handleRequestResolved);
+      socket.off('chat_message', handleChatMessage);
       socket.off('error', handleSocketError);
     };
   }, [myUserId, pushToast]);
@@ -475,6 +497,30 @@ export function useRoom() {
     [pushToast]
   );
 
+  const transferHost = useCallback(
+    (userId: string) => {
+      if (!socket.connected) return;
+      socket.emit('transfer_host', { userId }, (res: AckResponse) => {
+        if (!res.ok) {
+          pushToast(res.error, 'error');
+        }
+      });
+    },
+    [pushToast]
+  );
+
+  const sendChatMessage = useCallback(
+    (text: string) => {
+      if (!socket.connected) return;
+      socket.emit('chat_message', { text }, (res: AckResponse) => {
+        if (!res.ok) {
+          pushToast(res.error, 'error');
+        }
+      });
+    },
+    [pushToast]
+  );
+
   const dismissToast = useCallback((id: string) => {
     dispatch({ type: 'DISMISS_TOAST', id });
   }, []);
@@ -495,9 +541,11 @@ export function useRoom() {
     leaveRoom,
     assignRole,
     removeParticipant,
+    transferHost,
     requestAction,
     approveRequest,
     rejectRequest,
+    sendChatMessage,
     pushToast,
     dismissToast,
     clearError,

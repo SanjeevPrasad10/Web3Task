@@ -32,3 +32,9 @@ This file records real bugs, edge cases, and fixes encountered during developmen
 - **Single Path for Playback Mutations:** Approved requests inside `RequestHandler.executeApprovedAction()` call the exact same `Room.play()`, `Room.pause()`, `Room.seek()`, and `Room.changeVideo()` methods as direct Host controls so video state only mutates in one place.
 - **Anti-Spam & Auto-Cleanup:** Limited requests to 1 active pending request per `(userId, type)`, expired stale requests after `120_000ms` (2 minutes), and deleted pending requests automatically if the requester leaves or is removed.
 - **Targeted `action_requested` Delivery:** The server sends `action_requested` only to connected Host and Moderator sockets (never to other regular Participants), while the requester tracks their own requests via the `ack` response.
+
+## Phase 6: Transfer Host, Room Chat, Rate Limit & Warm Theme
+- **Atomic Host Transfer:** `Room.transferHost(targetUserId)` swaps the target to `'host'`, sets `room.hostId`, and demotes the old Host to `'moderator'` in one synchronous step before broadcasting `host_changed`.
+- **Chat Cap & Safe Rendering:** `Room.addChatMessage()` trims messages to `500` characters and caps `room.chat` at `100` messages (evicting oldest entries via `shift()`). React renders chat text directly without `dangerouslySetInnerHTML`.
+- **Silent Packet Drop Rate Limiter:** `attachSocketRateLimiter()` intercepts incoming packets via `socket.use()`, limits each socket to `20` events per `1000ms`, emits `error` (`RATE_LIMITED`) + `ack({ ok: false })`, and drops excess packets cleanly without disconnecting the user.
+- **Soft Warm Light Mode Theme:** Updated all UI components to a warm editorial palette (`#FBF8F3` linen background, `#F2ECE1` sand cards, `#E5DDD0` borders, `#1E1B18` charcoal-espresso text, `#C84B31` terracotta and `#2A6F68` muted teal accents).

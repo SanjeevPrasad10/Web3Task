@@ -115,6 +115,72 @@ export class Room {
   }
 
   /**
+   * Atomically passes Host role to targetUserId and makes the old Host a Moderator.
+   */
+  public transferHost(targetUserId: string):
+    | {
+        ok: true;
+        oldHostId: string;
+        newHostId: string;
+        participants: Participant[];
+      }
+    | { ok: false; error: string } {
+    if (targetUserId === this.hostId) {
+      return { ok: false, error: 'You are already the Host.' };
+    }
+
+    const target = this.participants.get(targetUserId);
+    if (!target) {
+      return { ok: false, error: 'Participant not found in this room.' };
+    }
+
+    const oldHostId = this.hostId;
+    const oldHost = this.participants.get(oldHostId);
+    if (oldHost) {
+      oldHost.role = 'moderator';
+    }
+
+    target.role = 'host';
+    this.hostId = target.userId;
+
+    return {
+      ok: true,
+      oldHostId,
+      newHostId: target.userId,
+      participants: this.list(),
+    };
+  }
+
+  /**
+   * Appends a chat message and keeps at most config.maxChatMessages (100) entries.
+   */
+  public addChatMessage(userId: string, text: string): ChatMessage | null {
+    const sender = this.participants.get(userId);
+    if (!sender) {
+      return null;
+    }
+
+    const message: ChatMessage = {
+      id: randomUUID(),
+      userId: sender.userId,
+      username: sender.username,
+      text,
+      ts: Date.now(),
+    };
+
+    this.chat.push(message);
+    if (this.chat.length > config.maxChatMessages) {
+      this.chat.shift();
+    }
+
+    return { ...message };
+  }
+
+  public listChat(): ChatMessage[] {
+    return this.chat.map((msg) => ({ ...msg }));
+  }
+
+  /**
    * Removes a participant from the room and blocks them from rejoining.
    */
   public banAndRemove(

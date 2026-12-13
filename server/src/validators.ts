@@ -29,6 +29,15 @@ export function isValidAssignableRole(raw: unknown): raw is 'moderator' | 'parti
   return raw === 'moderator' || raw === 'participant';
 }
 
+/**
+ * Cleans a chat message (trimmed, max 500 characters). Returns null if empty.
+ */
+export function sanitizeChatText(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().slice(0, 500);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
 
 /**

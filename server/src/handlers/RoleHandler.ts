@@ -32,6 +32,13 @@ export class RoleHandler {
         this.handleRemoveParticipant(socket, payload, ack);
       }
     );
+
+    socket.on(
+      'transfer_host',
+      (payload: { userId?: unknown }, ack?: (res: AckResponse) => void) => {
+        this.handleTransferHost(socket, payload, ack);
+      }
+    );
   }
 
   private getRoomForSocket(socket: Socket) {
@@ -172,6 +179,45 @@ export class RoleHandler {
       userId: removed.userId,
       username: removed.username,
       participants: context.room.list(),
+    });
+
+    if (ack) {
+      ack({ ok: true });
+    }
+  }
+
+  private handleTransferHost(
+    socket: Socket,
+    payload: { userId?: unknown },
+    ack?: (res: AckResponse) => void
+  ): void {
+    const context = this.getRoomForSocket(socket);
+    if (!context) {
+      this.sendError(socket, 'NOT_IN_ROOM', 'You must join a room first.', ack);
+      return;
+    }
+
+    if (!PermissionService.can(context.participant.role, 'transfer_host')) {
+      this.sendError(socket, 'FORBIDDEN', 'Only the Host can transfer the Host role.', ack);
+      return;
+    }
+
+    const targetUserId = typeof payload?.userId === 'string' ? payload.userId.trim() : '';
+    if (!targetUserId) {
+      this.sendError(socket, 'INVALID_INPUT', 'Target userId is required.', ack);
+      return;
+    }
+
+    const result = context.room.transferHost(targetUserId);
+    if (!result.ok) {
+      this.sendError(socket, 'TRANSFER_ERROR', result.error, ack);
+      return;
+    }
+
+    this.io.to(context.room.id).emit('host_changed', {
+      oldHostId: result.oldHostId,
+      newHostId: result.newHostId,
+      participants: result.participants,
     });
 
     if (ack) {

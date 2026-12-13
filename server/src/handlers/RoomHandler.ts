@@ -112,6 +112,7 @@ export class RoomHandler {
       participants: room.list(),
       state: room.getSyncState(),
       requests: room.listPendingRequestsFor(userId, 'host'),
+      chat: room.listChat(),
     });
   }
 
@@ -164,6 +165,7 @@ export class RoomHandler {
       participants,
       state: room.getSyncState(),
       requests: room.listPendingRequestsFor(userId, joined.participant.role),
+      chat: room.listChat(),
     });
 
     // Notify everyone else (or whole room so status updates on reconnect)

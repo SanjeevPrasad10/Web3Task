@@ -18,7 +18,7 @@
 | Room IDs | `nanoid` (`customAlphabet`) | Short, collision-resistant, human-readable room codes |
 | Deployment | Render (Single Web Service) | Supports persistent WebSockets and serves `client/dist` on the same origin |
 
-## 3. Folder Structure (Current — Phase 5)
+## 3. Folder Structure (Current — Phase 6)
 ```text
 Web3Task/
 ├── package.json            # Root scripts (dev, build, start)
@@ -34,13 +34,15 @@ Web3Task/
 │       ├── types.ts             # Shared TypeScript interfaces
 │       ├── validators.ts        # Room codes, username sanitization, YouTube IDs, role check
 │       ├── PermissionService.ts # Central role -> action permission lookup table
-│       ├── Room.ts              # OOP room model (participants, roles, ban, playback state)
+│       ├── rateLimit.ts         # Per-socket 20 events/sec rate limiter
+│       ├── Room.ts              # OOP room model (participants, roles, chat, requests, videoState)
 │       ├── RoomManager.ts       # OOP registry managing active Room instances in a Map
 │       ├── handlers/
 │       │   ├── RoomHandler.ts     # Socket.IO room events (create/join/leave/disconnect)
 │       │   ├── PlaybackHandler.ts # Socket.IO video events (enforces PermissionService)
-│       │   ├── RoleHandler.ts     # Socket.IO role events (assign_role, remove_participant)
-│       │   └── RequestHandler.ts  # Socket.IO request/approve/reject events
+│       │   ├── RoleHandler.ts     # Socket.IO role events (assign_role, remove_participant, transfer_host)
+│       │   ├── RequestHandler.ts  # Socket.IO request/approve/reject events
+│       │   └── ChatHandler.ts     # Socket.IO chat_message handler (max 500 chars)
 │       └── index.ts             # Express + HTTP + Socket.IO server, auth middleware, /health
 └── client/
     ├── package.json
@@ -65,8 +67,9 @@ Web3Task/
         │   ├── VideoUrlInput.tsx   # Paste YouTube URL / ID form (disabled for Participants)
         │   ├── VideoPlayer.tsx     # 16:9 YouTube player + View-Only overlay + Play/Pause/Seek bar
         │   ├── ParticipantList.tsx # Live list of participants with role badges & Host RoleMenu
-        │   ├── RoleMenu.tsx        # Make Mod / Make Viewer / Remove buttons for Host
+        │   ├── RoleMenu.tsx        # Make Mod / Make Viewer / Make Host / Remove buttons for Host
         │   ├── RequestsPanel.tsx   # Pending Requests (Approve/Reject) & My Requests tab
+        │   ├── Chat.tsx            # Real-time room text chat (last 100 messages)
         │   └── Toasts.tsx          # Accessible toast notifications
         └── App.tsx         # Top-level view switcher (Landing vs RoomPage) & Toast container
 ```
@@ -98,6 +101,12 @@ Web3Task/
 - `client/src/components/RoleMenu.tsx` (Phase 4): Host-only action buttons per user (`Make Mod`, `Make Viewer`, `Remove`).
 - `server/src/handlers/RequestHandler.ts` (Phase 5): Handles `request_action` (Participants only, 1 pending per user per type, 2-min expiry), `approve_request` (reuses `Room.play`/`pause`/`seek`/`changeVideo`), and `reject_request`.
 - `client/src/components/RequestsPanel.tsx` (Phase 5): Sidebar tab showing incoming viewer requests with Approve/Reject for Host & Moderators, and pending request status for Participants.
+- `server/src/rateLimit.ts` & `server/src/handlers/ChatHandler.ts` (Phase 6): Caps each socket to 20 events/sec (`RATE_LIMITED`) and handles `chat_message` (max 500 chars, last 100 stored).
+- `client/src/components/Chat.tsx` (Phase 6): Room chat tab with auto-scroll, timestamped messages, and character limit.
+
+### Execution Flow: Transfer Host & Chat (Phase 6)
+1. **Transfer Host:** Host clicks **Make Host** in `RoleMenu.tsx` -> emits `transfer_host` -> `RoleHandler` verifies Host role and calls `room.transferHost()`, atomically switching the target to `'host'` and old Host to `'moderator'`, then emits `host_changed`.
+2. **Room Chat:** Any member submits a message in `Chat.tsx` -> `ChatHandler` trims to 500 chars, saves in `Room.chat` (max 100 messages), and broadcasts `chat_message` to the room.
 
 ### Execution Flow: Request & Approval (Phase 5)
 1. Participant clicks **Request Pause** (or submits **Suggest Video**) -> emits `request_action`.
@@ -139,7 +148,7 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `state: VideoState` (`videoId`, `playState`, `currentTime`, `serverTime`)
   - **Host Promotion Rule**: On Host exit, `promoteNextHost()` picks the earliest-joined connected participant (or earliest-joined participant if all are briefly offline) by `joinedAt` ascending.
 
-## 6. API & WebSocket Documentation (Phase 5)
+## 6. API & WebSocket Documentation (Phase 6)
 ### HTTP Endpoints
 - `GET /health` → Returns `{ ok: true, service: "watch-party-server", env, activeRooms, timestamp }`
 
@@ -166,10 +175,11 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `sync_state`: `{ videoId, playState, currentTime, serverTime }`
   - `error`: `{ code, message }` (sent to the offending socket)
 
-### Socket.IO Role Management Events (Phase 4)
+### Socket.IO Role Management Events (Phase 4 & 6)
 - **Client → Server (Host only, with `ack`)**:
   - `assign_role({ userId, role })` → Sets `'moderator'` or `'participant'` (never `'host'`, cannot target self), broadcasts `role_assigned`.
   - `remove_participant({ userId })` → Bans `userId` from rejoining, kicks socket, emits `you_were_removed` to target and `participant_removed` to room.
+  - `transfer_host({ userId })` → Atomically makes `userId` the new Host and demotes old Host to Moderator; broadcasts `host_changed`.
 - **Server → Clients Broadcasts**:
   - `role_assigned`: `{ userId, username, role, participants }`
   - `participant_removed`: `{ userId, username, participants }`
@@ -183,6 +193,10 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
 - **Server → Clients Broadcasts**:
   - `action_requested`: `ActionRequest` (sent only to Host & Moderators)
   - `request_resolved`: `{ requestId, status: 'approved' | 'rejected', type, fromUserId, fromUsername, resolvedByUsername }`
+
+### Socket.IO Chat Events (Phase 6)
+- **Client → Server**: `chat_message({ text })` → Trimmed, 1–500 chars, rate-limited at 20 events/sec.
+- **Server → Room Broadcast**: `chat_message`: `{ id, userId, username, text, ts }`
 
 ## 7. How to Run the Project
 ```bash

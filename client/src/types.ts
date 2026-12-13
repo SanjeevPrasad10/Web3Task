@@ -25,6 +25,14 @@ export interface ActionRequest {
   createdAt: number;
 }
 
+export interface ChatMessage {
+  id: string;
+  userId: string;
+  username: string;
+  text: string;
+  ts: number;
+}
+
 export interface RoomSnapshot {
   roomId: string;
   hostId: string;
@@ -32,6 +40,7 @@ export interface RoomSnapshot {
   participants: Participant[];
   state: VideoState;
   requests?: ActionRequest[];
+  chat?: ChatMessage[];
 }
 
 export type AckResponse<T = Record<string, unknown>> =

@@ -10,4 +10,8 @@ export const config = {
   maxRooms: 500,
   disconnectGraceMs: 15_000,
   requestExpiryMs: 2 * 60 * 1000, // 2 minutes
+  maxChatMessages: 100,
+  maxChatLength: 500,
+  rateLimitMaxEvents: 20,
+  rateLimitWindowMs: 1000,
 };
