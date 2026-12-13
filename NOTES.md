@@ -27,3 +27,8 @@ This file records real bugs, edge cases, and fixes encountered during developmen
 - **Never Trust Client UI Alone:** Disabled buttons and a transparent `z-10` overlay over the YouTube iframe stop accidental clicks by Participants, while every Socket.IO handler (`PlaybackHandler`, `RoleHandler`) checks `PermissionService.can(participant.role, action)` on the server using `socket.data` so forged console events are rejected with `error` (`FORBIDDEN`).
 - **Keeping Iframe Mounted on Role Change:** Instead of destroying and recreating `YT.Player` when a Participant is promoted to Moderator (which would reload the video), we toggle a transparent click-blocker overlay over the player so promotion unlocks controls with zero playback interruption.
 - **Clearing Grace Timers on Kick (`remove_participant`):** Added `RoomHandler.clearTimerForUser()` when the Host removes someone so an old disconnect timer can never interfere after removal, and added the removed `userId` to `bannedUserIds`.
+
+## Phase 5: Request & Approval Flow
+- **Single Path for Playback Mutations:** Approved requests inside `RequestHandler.executeApprovedAction()` call the exact same `Room.play()`, `Room.pause()`, `Room.seek()`, and `Room.changeVideo()` methods as direct Host controls so video state only mutates in one place.
+- **Anti-Spam & Auto-Cleanup:** Limited requests to 1 active pending request per `(userId, type)`, expired stale requests after `120_000ms` (2 minutes), and deleted pending requests automatically if the requester leaves or is removed.
+- **Targeted `action_requested` Delivery:** The server sends `action_requested` only to connected Host and Moderator sockets (never to other regular Participants), while the requester tracks their own requests via the `ack` response.

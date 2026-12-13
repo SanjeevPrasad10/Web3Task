@@ -5,17 +5,19 @@ import { parseYouTubeId } from '../utils/youtube';
 interface VideoUrlInputProps {
   canControl: boolean;
   onChangeVideo: (videoId: string) => void;
+  onSuggestVideo: (videoId: string) => void;
 }
 
-export function VideoUrlInput({ canControl, onChangeVideo }: VideoUrlInputProps) {
+export function VideoUrlInput({
+  canControl,
+  onChangeVideo,
+  onSuggestVideo,
+}: VideoUrlInputProps) {
   const [urlInput, setUrlInput] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!canControl) {
-      return;
-    }
 
     const parsedId = parseYouTubeId(urlInput);
     if (!parsedId) {
@@ -26,7 +28,11 @@ export function VideoUrlInput({ canControl, onChangeVideo }: VideoUrlInputProps)
     }
 
     setErrorMessage(null);
-    onChangeVideo(parsedId);
+    if (canControl) {
+      onChangeVideo(parsedId);
+    } else {
+      onSuggestVideo(parsedId);
+    }
     setUrlInput('');
   }
 
@@ -36,7 +42,7 @@ export function VideoUrlInput({ canControl, onChangeVideo }: VideoUrlInputProps)
       className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"
     >
       <label htmlFor="youtube-url-input" className="block text-sm font-medium text-slate-200 mb-2">
-        {canControl ? 'Load a YouTube Video' : 'Video Selection (View-Only)'}
+        {canControl ? 'Load a YouTube Video' : 'Suggest a YouTube Video (Requires Approval)'}
       </label>
 
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -46,7 +52,6 @@ export function VideoUrlInput({ canControl, onChangeVideo }: VideoUrlInputProps)
             id="youtube-url-input"
             type="text"
             value={urlInput}
-            disabled={!canControl}
             onChange={(event) => {
               setUrlInput(event.target.value);
               if (errorMessage) {
@@ -56,22 +61,24 @@ export function VideoUrlInput({ canControl, onChangeVideo }: VideoUrlInputProps)
             placeholder={
               canControl
                 ? 'Paste YouTube URL or 11-char ID (e.g. https://youtu.be/dQw4w9WgXcQ)'
-                : 'Only Host or Moderators can change the video'
+                : 'Paste a YouTube link to suggest it to Host / Moderators'
             }
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            className="min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950 pl-10 pr-4 text-base text-white placeholder:text-slate-500 focus:border-rose-500 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950 pl-10 pr-4 text-base text-white placeholder:text-slate-500 focus:border-rose-500 focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
-          disabled={!canControl}
-          title={!canControl ? 'Only Host or Moderators can change the video' : undefined}
-          className="min-h-12 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed px-5 text-base font-semibold text-white transition-colors cursor-pointer shrink-0"
+          className={`min-h-12 rounded-xl px-5 text-base font-semibold text-white transition-colors cursor-pointer shrink-0 ${
+            canControl
+              ? 'bg-rose-600 hover:bg-rose-500'
+              : 'bg-sky-600 hover:bg-sky-500'
+          }`}
         >
-          Load Video
+          {canControl ? 'Load Video' : 'Suggest Video'}
         </button>
       </div>
 

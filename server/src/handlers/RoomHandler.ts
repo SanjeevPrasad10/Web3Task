@@ -111,6 +111,7 @@ export class RoomHandler {
       role: 'host',
       participants: room.list(),
       state: room.getSyncState(),
+      requests: room.listPendingRequestsFor(userId, 'host'),
     });
   }
 
@@ -162,6 +163,7 @@ export class RoomHandler {
       role: joined.participant.role,
       participants,
       state: room.getSyncState(),
+      requests: room.listPendingRequestsFor(userId, joined.participant.role),
     });
 
     // Notify everyone else (or whole room so status updates on reconnect)
@@ -221,7 +223,8 @@ export class RoomHandler {
       RoomHandler.disconnectTimers.delete(key);
       const currentRoom = this.roomManager.get(roomId);
       if (!currentRoom) return;
-      const currentParticipant = currentRoom.getParticipant(userId);
+      const currentParticipant =
+       currentRoom.getParticipant(userId);
       if (currentParticipant && !currentParticipant.connected) {
         this.finalizeRemoval(currentRoom, userId);
       }

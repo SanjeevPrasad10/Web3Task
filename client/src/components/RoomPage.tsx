@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Check, Copy, LogOut, Play, Wifi, WifiOff } from 'lucide-react';
-import type { Participant, Role, VideoState } from '../types';
+import { Bell, Check, Copy, LogOut, Play, Users, Wifi, WifiOff } from 'lucide-react';
+import type { ActionRequest, Participant, Role, VideoState } from '../types';
 import { ParticipantList } from './ParticipantList';
+import { RequestsPanel } from './RequestsPanel';
 import { VideoPlayer } from './VideoPlayer';
 
 interface RoomPageProps {
@@ -12,8 +13,15 @@ interface RoomPageProps {
   participants: Participant[];
   videoState: VideoState | null;
   videoReceivedAt: number | null;
+  requests: ActionRequest[];
   onAssignRole: (userId: string, role: 'moderator' | 'participant') => void;
   onRemoveParticipant: (userId: string) => void;
+  onRequestAction: (
+    type: ActionRequest['type'],
+    payload: { time?: number; videoId?: string }
+  ) => void;
+  onApproveRequest: (requestId: string) => void;
+  onRejectRequest: (requestId: string) => void;
   onShowError: (message: string) => void;
   onLeaveRoom: () => void;
 }
@@ -26,12 +34,17 @@ export function RoomPage({
   participants,
   videoState,
   videoReceivedAt,
+  requests,
   onAssignRole,
   onRemoveParticipant,
+  onRequestAction,
+  onApproveRequest,
+  onRejectRequest,
   onShowError,
   onLeaveRoom,
 }: RoomPageProps) {
   const [copied, setCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState<'participants' | 'requests'>('participants');
 
   const handleCopyLink = async () => {
     const inviteUrl = `${window.location.origin}/room/${roomId}`;
@@ -102,18 +115,61 @@ export function RoomPage({
             videoState={videoState}
             videoReceivedAt={videoReceivedAt}
             myRole={myRole}
+            onRequestAction={onRequestAction}
             onError={onShowError}
           />
         </section>
 
         <aside className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 h-fit">
-          <ParticipantList
-            participants={participants}
-            myUserId={myUserId}
-            myRole={myRole}
-            onAssignRole={onAssignRole}
-            onRemoveParticipant={onRemoveParticipant}
-          />
+          <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-950 p-1 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => setActiveTab('participants')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'participants'
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span>People ({participants.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('requests')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'requests'
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Bell className="h-3.5 w-3.5" />
+              <span>Requests</span>
+              {requests.length > 0 && (
+                <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {requests.length}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {activeTab === 'participants' ? (
+            <ParticipantList
+              participants={participants}
+              myUserId={myUserId}
+              myRole={myRole}
+              onAssignRole={onAssignRole}
+              onRemoveParticipant={onRemoveParticipant}
+            />
+          ) : (
+            <RequestsPanel
+              requests={requests}
+              myRole={myRole}
+              onApprove={onApproveRequest}
+              onReject={onRejectRequest}
+            />
+          )}
         </aside>
       </main>
     </div>

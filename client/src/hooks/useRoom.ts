@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { getStableUserId, saveUsername, socket } from '../socket';
-import type { AckResponse, Participant, Role, RoomSnapshot, ToastItem, VideoState } from '../types';
+import type {
+  AckResponse,
+  ActionRequest,
+  Participant,
+  Role,
+  RoomSnapshot,
+  ToastItem,
+  VideoState,
+} from '../types';
 
 interface RoomState {
   connected: boolean;
@@ -10,6 +18,7 @@ interface RoomState {
   participants: Participant[];
   videoState: VideoState | null;
   videoReceivedAt: number | null;
+  requests: ActionRequest[];
   error: string | null;
   toasts: ToastItem[];
 }
@@ -22,6 +31,10 @@ type Action =
   | { type: 'PARTICIPANTS_UPDATED'; participants: Participant[] }
   | { type: 'HOST_CHANGED'; newHostId: string; participants: Participant[] }
   | { type: 'SYNC_STATE'; videoState: VideoState; receivedAt: number }
+  | { type: 'ADD_REQUEST'; request: ActionRequest }
+  | { type: 'REMOVE_REQUEST'; requestId: string }
+  | { type: 'CLEAR_USER_REQUESTS'; userId: string }
+  | { type: 'KEEP_OWN_REQUESTS'; userId: string }
   | { type: 'LEFT_ROOM' }
   | { type: 'ADD_TOAST'; toast: ToastItem }
   | { type: 'DISMISS_TOAST'; id: string };
@@ -34,6 +47,7 @@ const initialState: RoomState = {
   participants: [],
   videoState: null,
   videoReceivedAt: null,
+  requests: [],
   error: null,
   toasts: [],
 };
@@ -56,6 +70,7 @@ function reducer(state: RoomState, action: Action): RoomState {
         participants: action.snapshot.participants,
         videoState: action.snapshot.state,
         videoReceivedAt: action.receivedAt,
+        requests: action.snapshot.requests || [],
       };
     case 'PARTICIPANTS_UPDATED':
       return { ...state, participants: action.participants };
@@ -71,6 +86,33 @@ function reducer(state: RoomState, action: Action): RoomState {
         videoState: action.videoState,
         videoReceivedAt: action.receivedAt,
       };
+    case 'ADD_REQUEST': {
+      const alreadyExists = state.requests.some(
+        (r) => r.requestId === action.request.requestId
+      );
+      if (alreadyExists) {
+        return state;
+      }
+      return {
+        ...state,
+        requests: [...state.requests, action.request],
+      };
+    }
+    case 'REMOVE_REQUEST':
+      return {
+        ...state,
+        requests: state.requests.filter((r) => r.requestId !== action.requestId),
+      };
+    case 'CLEAR_USER_REQUESTS':
+      return {
+        ...state,
+        requests: state.requests.filter((r) => r.fromUserId !== action.userId),
+      };
+    case 'KEEP_OWN_REQUESTS':
+      return {
+        ...state,
+        requests: state.requests.filter((r) => r.fromUserId === action.userId),
+      };
     case 'LEFT_ROOM':
       return {
         ...state,
@@ -80,6 +122,7 @@ function reducer(state: RoomState, action: Action): RoomState {
         participants: [],
         videoState: null,
         videoReceivedAt: null,
+        requests: [],
       };
     case 'ADD_TOAST':
       return {
@@ -178,6 +221,7 @@ export function useRoom() {
       participants: Participant[];
     }) => {
       dispatch({ type: 'PARTICIPANTS_UPDATED', participants: payload.participants });
+      dispatch({ type: 'CLEAR_USER_REQUESTS', userId: payload.userId });
       if (payload.userId !== myUserId) {
         pushToast(`${payload.username} left the room`, 'info');
       }
@@ -214,6 +258,9 @@ export function useRoom() {
       participants: Participant[];
     }) => {
       dispatch({ type: 'PARTICIPANTS_UPDATED', participants: payload.participants });
+      if (payload.userId === myUserId && payload.role === 'participant') {
+        dispatch({ type: 'KEEP_OWN_REQUESTS', userId: myUserId });
+      }
       const roleLabel = payload.role === 'moderator' ? 'Moderator' : 'Participant';
       if (payload.userId === myUserId) {
         pushToast(`You are now a ${roleLabel}`, 'info');
@@ -228,6 +275,7 @@ export function useRoom() {
       participants: Participant[];
     }) => {
       dispatch({ type: 'PARTICIPANTS_UPDATED', participants: payload.participants });
+      dispatch({ type: 'CLEAR_USER_REQUESTS', userId: payload.userId });
       if (payload.userId !== myUserId) {
         pushToast(`${payload.username || 'A user'} was removed by the Host`, 'info');
       }
@@ -244,6 +292,30 @@ export function useRoom() {
       dispatch({ type: 'SYNC_STATE', videoState: payload, receivedAt: Date.now() });
     };
 
+    const handleActionRequested = (request: ActionRequest) => {
+      dispatch({ type: 'ADD_REQUEST', request });
+      pushToast(`${request.fromUsername} requested: ${request.type.replace('_', ' ')}`, 'info');
+    };
+
+    const handleRequestResolved = (payload: {
+      requestId: string;
+      status: 'approved' | 'rejected';
+      type: string;
+      fromUserId: string;
+      resolvedByUsername?: string;
+    }) => {
+      dispatch({ type: 'REMOVE_REQUEST', requestId: payload.requestId });
+      if (payload.fromUserId === myUserId) {
+        const actionName = payload.type.replace('_', ' ');
+        const actor = payload.resolvedByUsername || 'Moderator';
+        if (payload.status === 'approved') {
+          pushToast(`${actor} approved your ${actionName} request`, 'success');
+        } else {
+          pushToast(`${actor} rejected your ${actionName} request`, 'error');
+        }
+      }
+    };
+
     const handleSocketError = (payload: { code?: string; message: string }) => {
       pushToast(payload.message || 'Something went wrong', 'error');
     };
@@ -258,6 +330,8 @@ export function useRoom() {
     socket.on('participant_removed', handleParticipantRemoved);
     socket.on('you_were_removed', handleYouWereRemoved);
     socket.on('sync_state', handleSyncState);
+    socket.on('action_requested', handleActionRequested);
+    socket.on('request_resolved', handleRequestResolved);
     socket.on('error', handleSocketError);
 
     return () => {
@@ -271,6 +345,8 @@ export function useRoom() {
       socket.off('participant_removed', handleParticipantRemoved);
       socket.off('you_were_removed', handleYouWereRemoved);
       socket.off('sync_state', handleSyncState);
+      socket.off('action_requested', handleActionRequested);
+      socket.off('request_resolved', handleRequestResolved);
       socket.off('error', handleSocketError);
     };
   }, [myUserId, pushToast]);
@@ -356,6 +432,49 @@ export function useRoom() {
     [pushToast]
   );
 
+  const requestAction = useCallback(
+    (type: ActionRequest['type'], payload: { time?: number; videoId?: string }) => {
+      if (!socket.connected) return;
+      socket.emit(
+        'request_action',
+        { type, payload },
+        (res: AckResponse<{ request: ActionRequest }>) => {
+          if (!res.ok) {
+            pushToast(res.error, 'error');
+            return;
+          }
+          dispatch({ type: 'ADD_REQUEST', request: res.request });
+          pushToast('Request sent to Host and Moderators', 'info');
+        }
+      );
+    },
+    [pushToast]
+  );
+
+  const approveRequest = useCallback(
+    (requestId: string) => {
+      if (!socket.connected) return;
+      socket.emit('approve_request', { requestId }, (res: AckResponse) => {
+        if (!res.ok) {
+          pushToast(res.error, 'error');
+        }
+      });
+    },
+    [pushToast]
+  );
+
+  const rejectRequest = useCallback(
+    (requestId: string) => {
+      if (!socket.connected) return;
+      socket.emit('reject_request', { requestId }, (res: AckResponse) => {
+        if (!res.ok) {
+          pushToast(res.error, 'error');
+        }
+      });
+    },
+    [pushToast]
+  );
+
   const dismissToast = useCallback((id: string) => {
     dispatch({ type: 'DISMISS_TOAST', id });
   }, []);
@@ -376,6 +495,9 @@ export function useRoom() {
     leaveRoom,
     assignRole,
     removeParticipant,
+    requestAction,
+    approveRequest,
+    rejectRequest,
     pushToast,
     dismissToast,
     clearError,

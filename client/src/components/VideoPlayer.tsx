@@ -2,13 +2,17 @@ import { useRef } from 'react';
 import { Lock, Pause, Play, RotateCcw, RotateCw, Tv, Volume2 } from 'lucide-react';
 import { useYouTubePlayer } from '../hooks/useYouTubePlayer';
 import { useYouTubeSync } from '../hooks/useYouTubeSync';
-import type { Role, VideoState } from '../types';
+import type { ActionRequest, Role, VideoState } from '../types';
 import { VideoUrlInput } from './VideoUrlInput';
 
 interface VideoPlayerProps {
   videoState: VideoState | null;
   videoReceivedAt: number | null;
   myRole: Role;
+  onRequestAction: (
+    type: ActionRequest['type'],
+    payload: { time?: number; videoId?: string }
+  ) => void;
   onError?: (message: string) => void;
 }
 
@@ -22,7 +26,13 @@ function formatTime(totalSeconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: VideoPlayerProps) {
+export function VideoPlayer({
+  videoState,
+  videoReceivedAt,
+  myRole,
+  onRequestAction,
+  onError,
+}: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stateHandlerRef = useRef<(code: number) => void>(() => {});
 
@@ -53,7 +63,11 @@ export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: Vi
 
   return (
     <div className="flex flex-col gap-4">
-      <VideoUrlInput canControl={canControl} onChangeVideo={sendChangeVideo} />
+      <VideoUrlInput
+        canControl={canControl}
+        onChangeVideo={sendChangeVideo}
+        onSuggestVideo={(videoId) => onRequestAction('change_video', { videoId })}
+      />
 
       <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-800 bg-black">
         {/* Always keep this mount container sized in the DOM so YT.Player loads cleanly */}
@@ -172,9 +186,42 @@ export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: Vi
       </div>
 
       {!canControl && (
-        <p className="text-xs text-slate-400 px-1">
-          View-only mode: only the Host and Moderators can control playback.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/20 bg-sky-500/5 px-4 py-3">
+          <p className="text-xs text-slate-300">
+            View-only mode: request playback changes for Host or Moderator approval.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={!hasVideo}
+              onClick={() => onRequestAction(isPlaying ? 'pause' : 'play', {})}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-medium text-sky-200 transition-colors cursor-pointer"
+            >
+              <span>{isPlaying ? 'Request Pause' : 'Request Play'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!hasVideo}
+              onClick={() =>
+                onRequestAction('seek', { time: Math.max(0, Math.round(displayTime - 10)) })
+              }
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-medium text-sky-200 transition-colors cursor-pointer"
+            >
+              <span>Request -10s</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!hasVideo}
+              onClick={() => onRequestAction('seek', { time: Math.round(displayTime + 10) })}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-medium text-sky-200 transition-colors cursor-pointer"
+            >
+              <span>Request +10s</span>
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

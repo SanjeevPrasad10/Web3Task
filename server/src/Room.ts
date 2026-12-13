@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { config } from './config';
 import type {
   ActionRequest,
@@ -89,6 +90,7 @@ export class Room {
     const existing = this.participants.get(userId);
     if (!existing) return null;
     this.participants.delete(userId);
+    this.removeRequestsByUser(userId);
     return { ...existing };
   }
 
@@ -129,6 +131,7 @@ export class Room {
 
     this.participants.delete(targetUserId);
     this.bannedUserIds.add(targetUserId);
+    this.removeRequestsByUser(targetUserId);
     return { ok: true, participant: { ...target } };
   }
 
@@ -247,5 +250,100 @@ export class Room {
       updatedAt: now,
     };
     return this.getSyncState();
+  }
+
+  /**
+   * Removes any pending requests older than config.requestExpiryMs.
+   */
+  public cleanupExpiredRequests(now = Date.now()): void {
+    for (const [requestId, req] of this.pendingRequests.entries()) {
+      if (now - req.createdAt > config.requestExpiryMs) {
+        this.pendingRequests.delete(requestId);
+      }
+    }
+  }
+
+  /**
+   * Deletes all pending requests created by a user (e.g. when they leave).
+   */
+  public removeRequestsByUser(userId: string): void {
+    for (const [requestId, req] of this.pendingRequests.entries()) {
+      if (req.fromUserId === userId) {
+        this.pendingRequests.delete(requestId);
+      }
+    }
+  }
+
+  /**
+   * Adds a new pending action request from a Participant.
+   * Limits to 1 pending request per user per action type to prevent spam.
+   */
+  public addRequest(
+    userId: string,
+    type: ActionRequest['type'],
+    payload: { time?: number; videoId?: string }
+  ): { ok: true; request: ActionRequest } | { ok: false; error: string } {
+    this.cleanupExpiredRequests();
+
+    const sender = this.participants.get(userId);
+    if (!sender) {
+      return { ok: false, error: 'Participant not found in room.' };
+    }
+
+    // Check 1 pending request per user per type
+    for (const existing of this.pendingRequests.values()) {
+      if (existing.fromUserId === userId && existing.type === type) {
+        return {
+          ok: false,
+          error: `You already have a pending "${type}" request. Please wait for Host/Moderator response.`,
+        };
+      }
+    }
+
+    const request: ActionRequest = {
+      requestId: randomUUID(),
+      fromUserId: sender.userId,
+      fromUsername: sender.username,
+      type,
+      payload,
+      createdAt: Date.now(),
+    };
+
+    this.pendingRequests.set(request.requestId, request);
+    return { ok: true, request: { ...request, payload: { ...request.payload } } };
+  }
+
+  /**
+   * Finds and removes a pending request so it can be approved or rejected.
+   */
+  public resolveRequest(requestId: string): ActionRequest | null {
+    this.cleanupExpiredRequests();
+
+    const req = this.pendingRequests.get(requestId);
+    if (!req) {
+      return null;
+    }
+
+    this.pendingRequests.delete(requestId);
+    return { ...req, payload: { ...req.payload } };
+  }
+
+  /**
+   * Lists active pending requests visible to the given user & role.
+   */
+  public listPendingRequestsFor(userId: string, role: Role): ActionRequest[] {
+    this.cleanupExpiredRequests();
+
+    const allRequests = Array.from(this.pendingRequests.values()).sort(
+      (a, b) => a.createdAt - b.createdAt
+    );
+
+    if (role === 'host' || role === 'moderator') {
+      return allRequests.map((r) => ({ ...r, payload: { ...r.payload } }));
+    }
+
+    return allRequests
+      .filter((r) => r.fromUserId === userId)
+      .map((r) => ({ ...r, payload: { ...r.payload } }));
   }
 }

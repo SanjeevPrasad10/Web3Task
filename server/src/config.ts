@@ -9,4 +9,5 @@ export const config = {
   maxParticipantsPerRoom: 50,
   maxRooms: 500,
   disconnectGraceMs: 15_000,
+  requestExpiryMs: 2 * 60 * 1000, // 2 minutes
 };

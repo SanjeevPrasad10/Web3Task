@@ -7,6 +7,7 @@ import { Server } from 'socket.io';
 import { config } from './config';
 import { RoomManager } from './RoomManager';
 import { PlaybackHandler } from './handlers/PlaybackHandler';
+import { RequestHandler } from './handlers/RequestHandler';
 import { RoleHandler } from './handlers/RoleHandler';
 import { RoomHandler } from './handlers/RoomHandler';
 import type { SocketUserData } from './types';
@@ -61,6 +62,7 @@ io.on('connection', (socket) => {
   new RoomHandler(io, roomManager).register(socket);
   new PlaybackHandler(io, roomManager).register(socket);
   new RoleHandler(io, roomManager).register(socket);
+  new RequestHandler(io, roomManager).register(socket);
 });
 
 // Serve built React frontend in production so WebSockets and UI share one origin

@@ -16,12 +16,22 @@ export interface VideoState {
   serverTime: number;
 }
 
+export interface ActionRequest {
+  requestId: string;
+  fromUserId: string;
+  fromUsername: string;
+  type: 'play' | 'pause' | 'seek' | 'change_video';
+  payload: { time?: number; videoId?: string };
+  createdAt: number;
+}
+
 export interface RoomSnapshot {
   roomId: string;
   hostId: string;
   role: Role;
   participants: Participant[];
   state: VideoState;
+  requests?: ActionRequest[];
 }
 
 export type AckResponse<T = Record<string, unknown>> =

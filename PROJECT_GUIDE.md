@@ -18,7 +18,7 @@
 | Room IDs | `nanoid` (`customAlphabet`) | Short, collision-resistant, human-readable room codes |
 | Deployment | Render (Single Web Service) | Supports persistent WebSockets and serves `client/dist` on the same origin |
 
-## 3. Folder Structure (Current — Phase 4)
+## 3. Folder Structure (Current — Phase 5)
 ```text
 Web3Task/
 ├── package.json            # Root scripts (dev, build, start)
@@ -39,7 +39,8 @@ Web3Task/
 │       ├── handlers/
 │       │   ├── RoomHandler.ts     # Socket.IO room events (create/join/leave/disconnect)
 │       │   ├── PlaybackHandler.ts # Socket.IO video events (enforces PermissionService)
-│       │   └── RoleHandler.ts     # Socket.IO role events (assign_role, remove_participant)
+│       │   ├── RoleHandler.ts     # Socket.IO role events (assign_role, remove_participant)
+│       │   └── RequestHandler.ts  # Socket.IO request/approve/reject events
 │       └── index.ts             # Express + HTTP + Socket.IO server, auth middleware, /health
 └── client/
     ├── package.json
@@ -65,6 +66,7 @@ Web3Task/
         │   ├── VideoPlayer.tsx     # 16:9 YouTube player + View-Only overlay + Play/Pause/Seek bar
         │   ├── ParticipantList.tsx # Live list of participants with role badges & Host RoleMenu
         │   ├── RoleMenu.tsx        # Make Mod / Make Viewer / Remove buttons for Host
+        │   ├── RequestsPanel.tsx   # Pending Requests (Approve/Reject) & My Requests tab
         │   └── Toasts.tsx          # Accessible toast notifications
         └── App.tsx         # Top-level view switcher (Landing vs RoomPage) & Toast container
 ```
@@ -94,6 +96,13 @@ Web3Task/
 - `server/src/PermissionService.ts` (Phase 4): Holds the single role-to-action lookup table (`PermissionService.can(role, action)`).
 - `server/src/handlers/RoleHandler.ts` (Phase 4): Handles `assign_role` and `remove_participant` (Host only), kicking removed sockets and broadcasting `role_assigned` / `participant_removed`.
 - `client/src/components/RoleMenu.tsx` (Phase 4): Host-only action buttons per user (`Make Mod`, `Make Viewer`, `Remove`).
+- `server/src/handlers/RequestHandler.ts` (Phase 5): Handles `request_action` (Participants only, 1 pending per user per type, 2-min expiry), `approve_request` (reuses `Room.play`/`pause`/`seek`/`changeVideo`), and `reject_request`.
+- `client/src/components/RequestsPanel.tsx` (Phase 5): Sidebar tab showing incoming viewer requests with Approve/Reject for Host & Moderators, and pending request status for Participants.
+
+### Execution Flow: Request & Approval (Phase 5)
+1. Participant clicks **Request Pause** (or submits **Suggest Video**) -> emits `request_action`.
+2. `RequestHandler` validates inputs, adds an `ActionRequest` to `Room.pendingRequests`, returns it to the requester via `ack`, and emits `action_requested` ONLY to Host & Moderator sockets.
+3. Host or Moderator clicks **Approve** -> `RequestHandler` checks `PermissionService.can(role, 'approve_request')`, resolves & executes the action through `Room.pause()`/`changeVideo()`, and broadcasts `sync_state` + `request_resolved`.
 
 ### Execution Flow: Role Enforcement & Assignment (Phase 4)
 1. **Forged Event Blocked:** Even if a Participant runs `socket.emit('pause')` in the browser console, `PlaybackHandler` checks `PermissionService.can('participant', 'pause')` using the role saved on the server (`Room`), rejects it, and emits `error` (`FORBIDDEN`).
@@ -130,7 +139,7 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `state: VideoState` (`videoId`, `playState`, `currentTime`, `serverTime`)
   - **Host Promotion Rule**: On Host exit, `promoteNextHost()` picks the earliest-joined connected participant (or earliest-joined participant if all are briefly offline) by `joinedAt` ascending.
 
-## 6. API & WebSocket Documentation (Phase 4)
+## 6. API & WebSocket Documentation (Phase 5)
 ### HTTP Endpoints
 - `GET /health` → Returns `{ ok: true, service: "watch-party-server", env, activeRooms, timestamp }`
 
@@ -165,6 +174,15 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `role_assigned`: `{ userId, username, role, participants }`
   - `participant_removed`: `{ userId, username, participants }`
   - `you_were_removed`: `{ roomId, message }` (sent directly to kicked user)
+
+### Socket.IO Request & Approval Events (Phase 5)
+- **Client → Server (with `ack`)**:
+  - `request_action({ type, payload })` → Participant only; 1 pending per user per type; 2-min expiry.
+  - `approve_request({ requestId })` → Host/Moderator only; executes action and broadcasts `sync_state` + `request_resolved`.
+  - `reject_request({ requestId })` → Host/Moderator only; deletes request and emits `request_resolved`.
+- **Server → Clients Broadcasts**:
+  - `action_requested`: `ActionRequest` (sent only to Host & Moderators)
+  - `request_resolved`: `{ requestId, status: 'approved' | 'rejected', type, fromUserId, fromUsername, resolvedByUsername }`
 
 ## 7. How to Run the Project
 ```bash
