@@ -198,7 +198,7 @@ export class PlaybackHandler {
 
   private handleHeartbeat(
     socket: Socket,
-    _payload: { currentTime?: unknown; playState?: unknown }
+    payload: { currentTime?: unknown; playState?: unknown }
   ): void {
     const context = this.getRoomForSocket(socket);
     if (!context || !context.room.videoState.videoId) {
@@ -208,6 +208,11 @@ export class PlaybackHandler {
     // Only relay from the room's Host so multiple tabs don't spam heartbeats
     if (context.participant.role !== 'host') {
       return;
+    }
+
+    const hostTime = payload?.currentTime;
+    if (typeof hostTime === 'number' && Number.isFinite(hostTime) && hostTime >= 0) {
+      context.room.calibrateTime(hostTime);
     }
 
     // Send live server-computed time to all other viewers for drift correction

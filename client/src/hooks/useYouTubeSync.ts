@@ -13,16 +13,20 @@ const YT_CUED = 5;
 // Timing settings for sync
 const SEEK_POLL_MS = 500;
 const SEEK_JUMP_THRESHOLD_SEC = 1.5;
-const DRIFT_THRESHOLD_SEC = 1.0;
-const HEARTBEAT_MS = 5000;
-const NETWORK_DELAY_ALLOWANCE_SEC = 0.15;
+const DRIFT_THRESHOLD_SEC = 0.55;
+const HEARTBEAT_MS = 3000;
+const SEEK_BUFFER_LEAD_SEC = 0.25;
 const PAUSE_DEBOUNCE_MS = 350;
 
 /**
  * Calculates the video timestamp right now using the time elapsed since the
- * browser received sync_state (helps late joiners while YouTube iframe loads).
+ * browser received sync_state (plus optional seek-buffer lead when starting/seeking).
  */
-function getTargetTime(state: VideoState, receivedAt: number | null): number {
+function getTargetTime(
+  state: VideoState,
+  receivedAt: number | null,
+  bufferLeadSec = 0
+): number {
   if (state.playState !== 'playing') {
     return state.currentTime;
   }
@@ -32,7 +36,7 @@ function getTargetTime(state: VideoState, receivedAt: number | null): number {
     extraSeconds = Math.max(0, (Date.now() - receivedAt) / 1000);
   }
 
-  return state.currentTime + extraSeconds + NETWORK_DELAY_ALLOWANCE_SEC;
+  return state.currentTime + extraSeconds + bufferLeadSec;
 }
 
 /**
@@ -100,30 +104,31 @@ export function useYouTubeSync(
       return;
     }
 
-    const targetTime = getTargetTime(videoState, videoReceivedAt);
+    const compareTarget = getTargetTime(videoState, videoReceivedAt, 0);
+    const seekTarget = getTargetTime(videoState, videoReceivedAt, SEEK_BUFFER_LEAD_SEC);
     const isDifferentVideo = videoState.videoId !== loadedVideoIdRef.current;
 
     if (isDifferentVideo) {
       markAsRemoteUpdate(1200);
-      lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
-      updateDisplayTime(targetTime);
+      lastPolledRef.current = { time: seekTarget, timestamp: Date.now() };
+      updateDisplayTime(seekTarget);
       loadedVideoIdRef.current = videoState.videoId;
 
       if (videoState.playState === 'playing') {
-        player.loadVideoById(videoState.videoId, targetTime);
+        player.loadVideoById(videoState.videoId, seekTarget);
       } else {
-        player.cueVideoById(videoState.videoId, targetTime);
+        player.cueVideoById(videoState.videoId, compareTarget);
       }
       return;
     }
 
     const currentPlayerState = player.getPlayerState();
     const currentPlayerTime = player.getCurrentTime();
-    const drift = Math.abs(currentPlayerTime - targetTime);
+    const drift = Math.abs(currentPlayerTime - compareTarget);
     const alreadySeekingThere =
-      isRemoteUpdate.current && Math.abs(displayTimeRef.current - targetTime) <= 1.0;
+      isRemoteUpdate.current && Math.abs(displayTimeRef.current - compareTarget) <= 1.0;
 
-    // Always apply large seeks (> 2.5s) even if buffering; ignore small drift (<= 1s)
+    // Always apply large seeks (> 2.5s) even if buffering; correct small drift > 0.55s
     const needsSeek =
       !alreadySeekingThere &&
       (drift > 2.5 || (currentPlayerState !== YT_BUFFERING && drift > DRIFT_THRESHOLD_SEC));
@@ -141,9 +146,10 @@ export function useYouTubeSync(
     }
 
     if (needsSeek) {
-      lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
-      updateDisplayTime(targetTime);
-      player.seekTo(targetTime, true);
+      const target = videoState.playState === 'playing' ? seekTarget : compareTarget;
+      lastPolledRef.current = { time: target, timestamp: Date.now() };
+      updateDisplayTime(target);
+      player.seekTo(target, true);
     }
 
     if (needsPlay) {
@@ -377,7 +383,7 @@ export function useYouTubeSync(
     const player = playerRef.current;
     if (!player || !videoState) return;
 
-    const targetTime = getTargetTime(videoState, videoReceivedAt);
+    const targetTime = getTargetTime(videoState, videoReceivedAt, SEEK_BUFFER_LEAD_SEC);
     markAsRemoteUpdate(1200);
     lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
     updateDisplayTime(targetTime);

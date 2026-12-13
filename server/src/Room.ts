@@ -319,6 +319,22 @@ export class Room {
   }
 
   /**
+   * Gently aligns server reference time to Host's real player time during playback
+   * (fixes ~0.5-1s buffering lag between Host and viewers without replacing seek).
+   */
+  public calibrateTime(hostCurrentTime: number): void {
+    if (this.videoState.playState !== 'playing' || !this.videoState.videoId) {
+      return;
+    }
+    const safeHostTime = Math.max(0, hostCurrentTime);
+    const serverLiveTime = this.getSyncState().currentTime;
+    if (Math.abs(safeHostTime - serverLiveTime) <= 3.0) {
+      this.videoState.currentTime = safeHostTime;
+      this.videoState.updatedAt = Date.now();
+    }
+  }
+
+  /**
    * Removes any pending requests older than config.requestExpiryMs.
    */
   public cleanupExpiredRequests(now = Date.now()): void {
