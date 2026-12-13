@@ -54,13 +54,19 @@ export function useYouTubeSync(
   const pauseDebounceRef = useRef<number | null>(null);
   const loadedVideoIdRef = useRef<string | null>(null);
   const lastPolledRef = useRef<{ time: number; timestamp: number } | null>(null);
+  const displayTimeRef = useRef<number>(0);
 
   const [displayTime, setDisplayTime] = useState(0);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   const canControl = myRole === 'host' || myRole === 'moderator';
 
-  function markAsRemoteUpdate() {
+  function updateDisplayTime(time: number) {
+    displayTimeRef.current = time;
+    setDisplayTime(time);
+  }
+
+  function markAsRemoteUpdate(durationMs = 600) {
     isRemoteUpdate.current = true;
     if (remoteTimerRef.current !== null) {
       window.clearTimeout(remoteTimerRef.current);
@@ -68,7 +74,12 @@ export function useYouTubeSync(
     remoteTimerRef.current = window.setTimeout(() => {
       isRemoteUpdate.current = false;
       remoteTimerRef.current = null;
-    }, 500);
+      // Sync poll baseline right when guard ends so YouTube's new time never looks like a jump
+      const player = playerRef.current;
+      if (player) {
+        lastPolledRef.current = { time: player.getCurrentTime(), timestamp: Date.now() };
+      }
+    }, durationMs);
   }
 
   function clearPauseDebounce() {
@@ -84,7 +95,7 @@ export function useYouTubeSync(
     if (!isReady || !player || !videoState || !videoState.videoId) {
       loadedVideoIdRef.current = null;
       lastPolledRef.current = null;
-      setDisplayTime(0);
+      updateDisplayTime(0);
       setAutoplayBlocked(false);
       return;
     }
@@ -93,9 +104,9 @@ export function useYouTubeSync(
     const isDifferentVideo = videoState.videoId !== loadedVideoIdRef.current;
 
     if (isDifferentVideo) {
-      markAsRemoteUpdate();
+      markAsRemoteUpdate(1200);
       lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
-      setDisplayTime(targetTime);
+      updateDisplayTime(targetTime);
       loadedVideoIdRef.current = videoState.videoId;
 
       if (videoState.playState === 'playing') {
@@ -109,22 +120,29 @@ export function useYouTubeSync(
     const currentPlayerState = player.getPlayerState();
     const currentPlayerTime = player.getCurrentTime();
     const drift = Math.abs(currentPlayerTime - targetTime);
+    const alreadySeekingThere =
+      isRemoteUpdate.current && Math.abs(displayTimeRef.current - targetTime) <= 1.0;
 
-    const needsSeek = currentPlayerState !== YT_BUFFERING && drift > DRIFT_THRESHOLD_SEC;
+    // Always apply large seeks (> 2.5s) even if buffering; ignore small drift (<= 1s)
+    const needsSeek =
+      !alreadySeekingThere &&
+      (drift > 2.5 || (currentPlayerState !== YT_BUFFERING && drift > DRIFT_THRESHOLD_SEC));
     const needsPlay = videoState.playState === 'playing' && currentPlayerState !== YT_PLAYING;
     const needsPause =
       videoState.playState === 'paused' &&
       currentPlayerState !== YT_PAUSED &&
       currentPlayerState !== YT_CUED;
 
-    // Only set remote guard when we actually instruct the YouTube player to change
-    if (needsSeek || needsPlay || needsPause) {
-      markAsRemoteUpdate();
+    // Give YouTube extra time (1200ms) when seeking so slow chunk loads don't echo a fake seek
+    if (needsSeek) {
+      markAsRemoteUpdate(1200);
+    } else if (needsPlay || needsPause) {
+      markAsRemoteUpdate(600);
     }
 
     if (needsSeek) {
       lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
-      setDisplayTime(targetTime);
+      updateDisplayTime(targetTime);
       player.seekTo(targetTime, true);
     }
 
@@ -208,13 +226,16 @@ export function useYouTubeSync(
       if (!player) return;
 
       const currentTime = player.getCurrentTime();
-      setDisplayTime(currentTime);
 
       if (!canControl || isRemoteUpdate.current) {
         lastPolledRef.current = { time: currentTime, timestamp: Date.now() };
+        if (!isRemoteUpdate.current) {
+          updateDisplayTime(currentTime);
+        }
         return;
       }
 
+      updateDisplayTime(currentTime);
       checkAndEmitSeekIfJumped();
     }, SEEK_POLL_MS);
 
@@ -320,16 +341,27 @@ export function useYouTubeSync(
     });
   }
 
-  function sendSeek(time: number) {
+  function sendSeek(time: number, moveLocalPlayer = false) {
     clearPauseDebounce();
     const safeTime = Math.max(0, time);
+    if (moveLocalPlayer && playerRef.current) {
+      markAsRemoteUpdate(1200);
+      playerRef.current.seekTo(safeTime, true);
+    }
     lastPolledRef.current = { time: safeTime, timestamp: Date.now() };
-    setDisplayTime(safeTime);
+    updateDisplayTime(safeTime);
     socket.emit('seek', { time: safeTime }, (res: AckResponse) => {
       if (!res.ok && onSyncError) {
         onSyncError(res.error);
       }
     });
+  }
+
+  function seekByDelta(deltaSeconds: number) {
+    const player = playerRef.current;
+    const baseTime =
+      player && !isRemoteUpdate.current ? player.getCurrentTime() : displayTimeRef.current;
+    sendSeek(baseTime + deltaSeconds, true);
   }
 
   function sendChangeVideo(videoId: string) {
@@ -346,8 +378,9 @@ export function useYouTubeSync(
     if (!player || !videoState) return;
 
     const targetTime = getTargetTime(videoState, videoReceivedAt);
-    markAsRemoteUpdate();
+    markAsRemoteUpdate(1200);
     lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
+    updateDisplayTime(targetTime);
     player.seekTo(targetTime, true);
     player.playVideo();
     setAutoplayBlocked(false);
@@ -360,6 +393,7 @@ export function useYouTubeSync(
     sendPlay,
     sendPause,
     sendSeek,
+    seekByDelta,
     sendChangeVideo,
     joinLivePlayback,
   };

@@ -43,7 +43,7 @@ export function VideoPlayer({
     handlePlayerStateChange,
     sendPlay,
     sendPause,
-    sendSeek,
+    seekByDelta,
     sendChangeVideo,
     joinLivePlayback,
   } = useYouTubeSync(playerRef, isReady, videoState, videoReceivedAt, myRole, onError);
@@ -142,7 +142,7 @@ export function VideoPlayer({
             type="button"
             disabled={controlsDisabled}
             title={disabledTitle}
-            onClick={() => sendSeek(displayTime - 10)}
+            onClick={() => seekByDelta(-10)}
             className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[#352A27] bg-[#14100F] hover:bg-[#2B221F] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-[#FBF4EF] transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -153,7 +153,7 @@ export function VideoPlayer({
             type="button"
             disabled={controlsDisabled}
             title={disabledTitle}
-            onClick={() => sendSeek(displayTime + 10)}
+            onClick={() => seekByDelta(10)}
             className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[#352A27] bg-[#14100F] hover:bg-[#2B221F] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-[#FBF4EF] transition-colors cursor-pointer"
           >
             <RotateCw className="h-3.5 w-3.5" />
