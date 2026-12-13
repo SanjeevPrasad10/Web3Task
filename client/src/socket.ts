@@ -1,22 +1,13 @@
 import { io, type Socket } from 'socket.io-client';
 
 const USER_ID_STORAGE_KEY = 'synctube_user_id';
+const SESSION_TOKEN_STORAGE_KEY = 'synctube_session_token';
 const USERNAME_STORAGE_KEY = 'synctube_username';
 
-// Use sessionStorage so each browser tab has its own userId while still surviving F5 page refresh
+const serverUrl = import.meta.env.VITE_SERVER_URL || '';
+
 export function getStableUserId(): string {
-  const existing = sessionStorage.getItem(USER_ID_STORAGE_KEY);
-  if (existing && existing.trim().length >= 6) {
-    return existing;
-  }
-
-  const generated =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `user_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-
-  sessionStorage.setItem(USER_ID_STORAGE_KEY, generated);
-  return generated;
+  return sessionStorage.getItem(USER_ID_STORAGE_KEY) || '';
 }
 
 export function getSavedUsername(): string {
@@ -27,11 +18,43 @@ export function saveUsername(name: string): void {
   sessionStorage.setItem(USERNAME_STORAGE_KEY, name);
 }
 
-const serverUrl = import.meta.env.VITE_SERVER_URL || undefined;
+export function clearSessionAuth(): void {
+  sessionStorage.removeItem(USER_ID_STORAGE_KEY);
+  sessionStorage.removeItem(SESSION_TOKEN_STORAGE_KEY);
+}
 
-export const socket: Socket = io(serverUrl, {
+/**
+ * Ensures this browser tab has a server-signed session token before connecting via WebSocket.
+ * Using sessionStorage isolates each tab while preserving identity across page refreshes.
+ */
+export async function ensureSessionAuth(
+  forceRefresh = false
+): Promise<{ userId: string; token: string }> {
+  if (!forceRefresh) {
+    const existingId = sessionStorage.getItem(USER_ID_STORAGE_KEY);
+    const existingToken = sessionStorage.getItem(SESSION_TOKEN_STORAGE_KEY);
+    if (existingId && existingToken) {
+      socket.auth = { token: existingToken };
+      return { userId: existingId, token: existingToken };
+    }
+  }
+
+  const response = await fetch(`${serverUrl}/api/session`, {
+    method: 'POST',
+  });
+
+  if (!response.ok) {
+    throw new Error('Could not initialize session with server.');
+  }
+
+  const data = (await response.json()) as { userId: string; token: string };
+  sessionStorage.setItem(USER_ID_STORAGE_KEY, data.userId);
+  sessionStorage.setItem(SESSION_TOKEN_STORAGE_KEY, data.token);
+
+  socket.auth = { token: data.token };
+  return data;
+}
+
+export const socket: Socket = io(serverUrl || undefined, {
   autoConnect: false,
-  auth: {
-    userId: getStableUserId(),
-  },
 });

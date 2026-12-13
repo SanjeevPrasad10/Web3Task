@@ -41,7 +41,7 @@ npm run install:all
 npm run dev
 ```
 
-- Frontend: `http://localhost:5173` (Vite proxies `/health` and `/socket.io` to port `3001`)
+- Frontend: `http://localhost:5173` (Vite proxies `/health` and `/socket.io` to port `3001`)#
 - Backend health check: `http://localhost:3001/health`
 
 ### Test & Production Build
@@ -62,6 +62,7 @@ NODE_ENV=production npm start
 - `PORT` — Server port (defaults to `3001`; Render sets this automatically)
 - `NODE_ENV` — Set to `production` when deployed so Express serves `client/dist`
 - `CLIENT_ORIGIN` — Allowed CORS origin in dev (defaults to `http://localhost:5173`)
+- `SESSION_SECRET` — Optional secret used to sign HMAC session tokens (auto-generated on startup if unset)
 
 ---
 
@@ -72,9 +73,10 @@ The server acts as the **single source of truth**. Clients never trust or talk t
 ```text
 React Client (useRoom + useYouTubeSync)
         │
-        │  Socket.IO (auth: { userId })
+        │  1. POST /api/session  ──► Server signs HMAC token (userId.signature)
+        │  2. Socket.IO (auth: { token })
         ▼
-Express + Socket.IO Server (index.ts + rateLimit.ts)
+Express + Socket.IO Server (index.ts + sessionAuth.ts + rateLimit.ts)
         │
         ├── RoomHandler      ──► RoomManager ──► Room (participants, videoState, requests, chat)
         ├── PlaybackHandler  ──► PermissionService.can(role, action) ──► Room
@@ -97,7 +99,7 @@ Broadcast sync_state / room events to io.to(roomId)
 | `assign_role`, `remove_participant`, `transfer_host` | Yes | No | No |
 | `request_action`, `chat_message` | Yes | Yes | Yes |
 
-All checks live in `server/src/PermissionService.ts` and read the sender's role from server state (`socket.data.userId`), never from the client payload.
+All checks live in `server/src/PermissionService.ts` and read the sender's role from server state (`socket.data.userId`, verified from the signed HMAC session token in `io.use()`), never from the client payload.
 
 ---
 

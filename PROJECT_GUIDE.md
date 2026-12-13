@@ -4,7 +4,7 @@ Concise reference of how SyncTube is structured and how each flow works end-to-e
 
 ## 1. Core Idea
 - Server is the **single source of truth**.
-- Every user gets a `userId` stored in `sessionStorage` (`socket.ts`), passed in the Socket.IO auth handshake, and attached to `socket.data.userId` by `io.use()` in `server/src/index.ts`.
+- Before connecting over WebSocket, each tab requests a server-signed HMAC-SHA256 token (`POST /api/session` -> `userId.signature`) stored in `sessionStorage` (`socket.ts`). `io.use()` in `server/src/index.ts` verifies the signature and saves the trusted `userId` on `socket.data.userId` so no one can spoof another user's ID in `sessionStorage`.
 - Handlers never trust `userId` or `role` from incoming event payloads—they look up `(room, participant)` from `socket.data`.
 
 ## 2. Project Structure
@@ -13,6 +13,7 @@ Web3Task/
 ├── server/src/
 │   ├── index.ts              # Express + Socket.IO setup, auth middleware, static client/dist
 │   ├── config.ts             # Ports, limits (50 users/room, 15s grace, 2m request expiry, 20 req/s)
+│   ├── sessionAuth.ts        # Creates and verifies HMAC-SHA256 signed userId tokens
 │   ├── types.ts              # Shared TypeScript interfaces
 │   ├── validators.ts         # Room codes, YouTube ID parsing, role/username/chat sanitization
 │   ├── rateLimit.ts          # Per-socket 20 events/sec packet limiter
@@ -27,7 +28,8 @@ Web3Task/
 │   │   └── ChatHandler.ts     # chat_message
 │   └── tests/
 │       ├── permission.test.ts
-│       └── room.test.ts
+│       ├── room.test.ts
+│       └── sessionAuth.test.ts
 └── client/src/
     ├── App.tsx               # Switches Landing vs RoomPage + handles URL invite state
     ├── socket.ts             # Per-tab sessionStorage userId + singleton Socket.IO client

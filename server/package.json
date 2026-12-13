@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "npm run build && node --test dist/tests/permission.test.js dist/tests/room.test.js",
+    "test": "npm run build && node --test dist/tests/permission.test.js dist/tests/room.test.js dist/tests/sessionAuth.test.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

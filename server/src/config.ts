@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -6,6 +7,7 @@ export const config = {
   port: Number(process.env.PORT) || 3001,
   nodeEnv: process.env.NODE_ENV || 'development',
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  sessionSecret: process.env.SESSION_SECRET || randomBytes(32).toString('hex'),
   maxParticipantsPerRoom: 50,
   maxRooms: 500,
   disconnectGraceMs: 15_000,

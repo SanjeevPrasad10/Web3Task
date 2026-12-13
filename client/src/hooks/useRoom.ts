@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
-import { getStableUserId, saveUsername, socket } from '../socket';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { ensureSessionAuth, getStableUserId, saveUsername, socket } from '../socket';
 import type {
   AckResponse,
   ActionRequest,
@@ -162,7 +162,7 @@ export function extractRoomCodeFromPath(pathname: string): string | null {
 
 export function useRoom() {
   const [state, dispatch] = useReducer(reducer, initialState);
-  const myUserId = getStableUserId();
+  const [myUserId, setMyUserId] = useState<string>(() => getStableUserId());
   const activeSessionRef = useRef<{ roomId: string; username: string } | null>(null);
 
   const pushToast = useCallback((message: string, variant: ToastItem['variant'] = 'info') => {
@@ -173,8 +173,7 @@ export function useRoom() {
     }, 4000);
   }, []);
 
-  const ensureSocketConnected = useCallback((): Promise<void> => {
-    if (socket.connected) return Promise.resolve();
+  const connectWithToken = useCallback((): Promise<void> => {
     return new Promise((resolve, reject) => {
       const onConnect = () => {
         cleanup();
@@ -193,6 +192,27 @@ export function useRoom() {
       socket.connect();
     });
   }, []);
+
+  const ensureSocketConnected = useCallback(async (): Promise<void> => {
+    if (socket.connected) return;
+
+    const session = await ensureSessionAuth();
+    setMyUserId(session.userId);
+
+    try {
+      await connectWithToken();
+    } catch (err) {
+      // If server restarted with a new runtime secret, request one fresh session token and retry
+      const message = err instanceof Error ? err.message : '';
+      if (message.toLowerCase().includes('session token')) {
+        const fresh = await ensureSessionAuth(true);
+        setMyUserId(fresh.userId);
+        await connectWithToken();
+        return;
+      }
+      throw err;
+    }
+  }, [connectWithToken]);
 
   useEffect(() => {
     const handleConnect = () => {

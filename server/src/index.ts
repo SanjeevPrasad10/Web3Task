@@ -12,6 +12,7 @@ import { RequestHandler } from './handlers/RequestHandler';
 import { RoleHandler } from './handlers/RoleHandler';
 import { RoomHandler } from './handlers/RoomHandler';
 import { attachSocketRateLimiter } from './rateLimit';
+import { createSessionToken, verifySessionToken } from './sessionAuth';
 import type { SocketUserData } from './types';
 
 const app = express();
@@ -41,6 +42,12 @@ app.get('/health', (_req, res) => {
   });
 });
 
+// Issues a server-signed session token before WebSocket connection
+app.post('/api/session', (_req, res) => {
+  const session = createSessionToken();
+  res.json(session);
+});
+
 const io = new Server(server, {
   cors: {
     origin: corsOrigin,
@@ -50,13 +57,14 @@ const io = new Server(server, {
 
 const roomManager = new RoomManager();
 
-// Authenticate every socket connection via client's stable handshake userId
+// Authenticate every socket connection by verifying the server-signed HMAC token
 io.use((socket, next) => {
-  const userId = socket.handshake.auth?.userId;
-  if (typeof userId !== 'string' || userId.trim().length < 6 || userId.trim().length > 100) {
-    return next(new Error('Invalid or missing userId in socket auth handshake.'));
+  const token = socket.handshake.auth?.token;
+  const verifiedUserId = verifySessionToken(token);
+  if (!verifiedUserId) {
+    return next(new Error('Invalid or missing session token.'));
   }
-  (socket.data as SocketUserData).userId = userId.trim();
+  (socket.data as SocketUserData).userId = verifiedUserId;
   next();
 });
 
