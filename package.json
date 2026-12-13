@@ -4,7 +4,7 @@
   "private": true,
   "description": "Real-time synchronized YouTube Watch Party with Socket.IO, RBAC, and OOP backend",
   "scripts": {
-    "install:all": "cd server && npm install && cd ../client && npm install",
+    "install:all": "cd server && npm install --include=dev && cd ../client && npm install --include=dev",
     "dev:server": "npm run dev --prefix server",
     "dev:client": "npm run dev --prefix client",
     "dev": "concurrently -n SERVER,CLIENT -c cyan,green \"npm run dev:server\" \"npm run dev:client\"",
