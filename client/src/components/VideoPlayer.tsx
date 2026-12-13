@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Pause, Play, RotateCcw, RotateCw, Tv, Volume2 } from 'lucide-react';
+import { Lock, Pause, Play, RotateCcw, RotateCw, Tv, Volume2 } from 'lucide-react';
 import { useYouTubePlayer } from '../hooks/useYouTubePlayer';
 import { useYouTubeSync } from '../hooks/useYouTubeSync';
 import type { Role, VideoState } from '../types';
@@ -45,14 +45,32 @@ export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: Vi
 
   const hasVideo = Boolean(videoState?.videoId);
   const isPlaying = videoState?.playState === 'playing';
+  const canControl = myRole === 'host' || myRole === 'moderator';
+  const controlsDisabled = !hasVideo || !canControl;
+  const disabledTitle = !canControl
+    ? 'Only Host or Moderators can control playback'
+    : undefined;
 
   return (
     <div className="flex flex-col gap-4">
-      <VideoUrlInput onChangeVideo={sendChangeVideo} />
+      <VideoUrlInput canControl={canControl} onChangeVideo={sendChangeVideo} />
 
       <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-slate-800 bg-black">
         {/* Always keep this mount container sized in the DOM so YT.Player loads cleanly */}
         <div ref={containerRef} className="absolute inset-0 h-full w-full" />
+
+        {/* Transparent overlay blocks direct player clicks for view-only Participants */}
+        {hasVideo && !canControl && !autoplayBlocked && (
+          <div
+            title="View-only mode: Host and Moderators control playback"
+            className="absolute inset-0 z-10 cursor-not-allowed"
+          >
+            <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950/85 px-3 py-1 text-xs font-medium text-slate-300 backdrop-blur-xs">
+              <Lock className="h-3 w-3 text-slate-400" />
+              View Only
+            </span>
+          </div>
+        )}
 
         {!hasVideo && (
           <div className="absolute inset-0 z-10 flex h-full w-full flex-col items-center justify-center p-6 text-center bg-slate-900">
@@ -109,7 +127,8 @@ export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: Vi
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={!hasVideo}
+            disabled={controlsDisabled}
+            title={disabledTitle}
             onClick={() => sendSeek(displayTime - 10)}
             className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-slate-200 transition-colors cursor-pointer"
           >
@@ -119,7 +138,8 @@ export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: Vi
 
           <button
             type="button"
-            disabled={!hasVideo}
+            disabled={controlsDisabled}
+            title={disabledTitle}
             onClick={() => sendSeek(displayTime + 10)}
             className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-slate-200 transition-colors cursor-pointer"
           >
@@ -129,7 +149,8 @@ export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: Vi
 
           <button
             type="button"
-            disabled={!hasVideo}
+            disabled={controlsDisabled}
+            title={disabledTitle}
             onClick={sendPlay}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-4 text-sm font-medium text-white transition-colors cursor-pointer"
           >
@@ -139,7 +160,8 @@ export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: Vi
 
           <button
             type="button"
-            disabled={!hasVideo}
+            disabled={controlsDisabled}
+            title={disabledTitle}
             onClick={sendPause}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed px-4 text-sm font-medium text-white transition-colors cursor-pointer"
           >
@@ -148,6 +170,12 @@ export function VideoPlayer({ videoState, videoReceivedAt, myRole, onError }: Vi
           </button>
         </div>
       </div>
+
+      {!canControl && (
+        <p className="text-xs text-slate-400 px-1">
+          View-only mode: only the Host and Moderators can control playback.
+        </p>
+      )}
     </div>
   );
 }

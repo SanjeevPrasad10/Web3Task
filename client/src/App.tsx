@@ -21,6 +21,8 @@ export default function App() {
     createRoom,
     joinRoom,
     leaveRoom,
+    assignRole,
+    removeParticipant,
     pushToast,
     dismissToast,
     clearError,
@@ -49,6 +51,8 @@ export default function App() {
           participants={participants}
           videoState={videoState}
           videoReceivedAt={videoReceivedAt}
+          onAssignRole={assignRole}
+          onRemoveParticipant={removeParticipant}
           onShowError={(msg) => pushToast(msg, 'error')}
           onLeaveRoom={leaveRoom}
         />

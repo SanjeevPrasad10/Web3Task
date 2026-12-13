@@ -12,6 +12,8 @@ interface RoomPageProps {
   participants: Participant[];
   videoState: VideoState | null;
   videoReceivedAt: number | null;
+  onAssignRole: (userId: string, role: 'moderator' | 'participant') => void;
+  onRemoveParticipant: (userId: string) => void;
   onShowError: (message: string) => void;
   onLeaveRoom: () => void;
 }
@@ -24,6 +26,8 @@ export function RoomPage({
   participants,
   videoState,
   videoReceivedAt,
+  onAssignRole,
+  onRemoveParticipant,
   onShowError,
   onLeaveRoom,
 }: RoomPageProps) {
@@ -103,7 +107,13 @@ export function RoomPage({
         </section>
 
         <aside className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 h-fit">
-          <ParticipantList participants={participants} myUserId={myUserId} />
+          <ParticipantList
+            participants={participants}
+            myUserId={myUserId}
+            myRole={myRole}
+            onAssignRole={onAssignRole}
+            onRemoveParticipant={onRemoveParticipant}
+          />
         </aside>
       </main>
     </div>

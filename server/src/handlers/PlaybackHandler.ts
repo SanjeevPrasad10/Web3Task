@@ -1,4 +1,5 @@
 import type { Server, Socket } from 'socket.io';
+import { PermissionService } from '../PermissionService';
 import { RoomManager } from '../RoomManager';
 import type { AckResponse, SocketUserData } from '../types';
 import { parseYouTubeId } from '../validators';
@@ -66,8 +67,13 @@ export class PlaybackHandler {
     return { room, participant };
   }
 
-  private sendError(socket: Socket, message: string, ack?: (res: AckResponse) => void): void {
-    socket.emit('error', { code: 'PLAYBACK_ERROR', message });
+  private sendError(
+    socket: Socket,
+    message: string,
+    ack?: (res: AckResponse) => void,
+    code = 'PLAYBACK_ERROR'
+  ): void {
+    socket.emit('error', { code, message });
     if (ack) {
       ack({ ok: false, error: message });
     }
@@ -81,6 +87,11 @@ export class PlaybackHandler {
     const context = this.getRoomForSocket(socket);
     if (!context) {
       this.sendError(socket, 'You must join a room before changing the video.', ack);
+      return;
+    }
+
+    if (!PermissionService.can(context.participant.role, 'change_video')) {
+      this.sendError(socket, 'Only the Host or a Moderator can change the video.', ack, 'FORBIDDEN');
       return;
     }
 
@@ -107,6 +118,11 @@ export class PlaybackHandler {
       return;
     }
 
+    if (!PermissionService.can(context.participant.role, 'play')) {
+      this.sendError(socket, 'Only the Host or a Moderator can play the video.', ack, 'FORBIDDEN');
+      return;
+    }
+
     if (!context.room.videoState.videoId) {
       this.sendError(socket, 'Load a YouTube video first.', ack);
       return;
@@ -124,6 +140,11 @@ export class PlaybackHandler {
     const context = this.getRoomForSocket(socket);
     if (!context) {
       this.sendError(socket, 'You must join a room first.', ack);
+      return;
+    }
+
+    if (!PermissionService.can(context.participant.role, 'pause')) {
+      this.sendError(socket, 'Only the Host or a Moderator can pause the video.', ack, 'FORBIDDEN');
       return;
     }
 
@@ -148,6 +169,11 @@ export class PlaybackHandler {
     const context = this.getRoomForSocket(socket);
     if (!context) {
       this.sendError(socket, 'You must join a room first.', ack);
+      return;
+    }
+
+    if (!PermissionService.can(context.participant.role, 'seek')) {
+      this.sendError(socket, 'Only the Host or a Moderator can seek the video.', ack, 'FORBIDDEN');
       return;
     }
 

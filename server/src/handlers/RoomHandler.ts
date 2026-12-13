@@ -22,6 +22,10 @@ export class RoomHandler {
   }
 
   private clearGraceTimer(roomId: string, userId: string): void {
+    RoomHandler.clearTimerForUser(roomId, userId);
+  }
+
+  public static clearTimerForUser(roomId: string, userId: string): void {
     const key = RoomHandler.timerKey(roomId, userId);
     const existing = RoomHandler.disconnectTimers.get(key);
     if (existing) {

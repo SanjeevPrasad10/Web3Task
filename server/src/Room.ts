@@ -93,6 +93,46 @@ export class Room {
   }
 
   /**
+   * Assigns 'moderator' or 'participant' to a non-host user in this room.
+   */
+  public setRole(
+    targetUserId: string,
+    newRole: 'moderator' | 'participant'
+  ): { ok: true; participant: Participant } | { ok: false; error: string } {
+    if (targetUserId === this.hostId) {
+      return { ok: false, error: 'Cannot change the Host role.' };
+    }
+
+    const target = this.participants.get(targetUserId);
+    if (!target) {
+      return { ok: false, error: 'Participant not found in this room.' };
+    }
+
+    target.role = newRole;
+    return { ok: true, participant: { ...target } };
+  }
+
+  /**
+   * Removes a participant from the room and blocks them from rejoining.
+   */
+  public banAndRemove(
+    targetUserId: string
+  ): { ok: true; participant: Participant } | { ok: false; error: string } {
+    if (targetUserId === this.hostId) {
+      return { ok: false, error: 'Cannot remove the Host.' };
+    }
+
+    const target = this.participants.get(targetUserId);
+    if (!target) {
+      return { ok: false, error: 'Participant not found in this room.' };
+    }
+
+    this.participants.delete(targetUserId);
+    this.bannedUserIds.add(targetUserId);
+    return { ok: true, participant: { ...target } };
+  }
+
+  /**
    * Promote the oldest connected (or remaining) Moderator, else oldest Participant, to Host.
    */
   public promoteNextHost(): { oldHostId: string; newHost: Participant } | null {

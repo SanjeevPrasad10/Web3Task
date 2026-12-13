@@ -1,9 +1,13 @@
 import { Crown, Shield, User } from 'lucide-react';
 import type { Participant, Role } from '../types';
+import { RoleMenu } from './RoleMenu';
 
 interface ParticipantListProps {
   participants: Participant[];
   myUserId: string;
+  myRole: Role;
+  onAssignRole: (userId: string, role: 'moderator' | 'participant') => void;
+  onRemoveParticipant: (userId: string) => void;
 }
 
 function getInitials(name: string): string {
@@ -39,7 +43,15 @@ function RoleBadge({ role }: { role: Role }) {
   );
 }
 
-export function ParticipantList({ participants, myUserId }: ParticipantListProps) {
+export function ParticipantList({
+  participants,
+  myUserId,
+  myRole,
+  onAssignRole,
+  onRemoveParticipant,
+}: ParticipantListProps) {
+  const canManageUsers = myRole === 'host';
+
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
@@ -51,33 +63,45 @@ export function ParticipantList({ participants, myUserId }: ParticipantListProps
       <ul className="space-y-2">
         {participants.map((p) => {
           const isMe = p.userId === myUserId;
+          const showRoleMenu = canManageUsers && !isMe && p.role !== 'host';
+
           return (
             <li
               key={p.userId}
-              className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2.5"
+              className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2.5"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-slate-200">
-                  {getInitials(p.username)}
-                  <span
-                    title={p.connected ? 'Connected' : 'Reconnecting'}
-                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-slate-950 ${
-                      p.connected ? 'bg-emerald-400' : 'bg-amber-400'
-                    }`}
-                  />
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-slate-200">
+                    {getInitials(p.username)}
+                    <span
+                      title={p.connected ? 'Connected' : 'Reconnecting'}
+                      className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-slate-950 ${
+                        p.connected ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-white">
+                      {p.username}{' '}
+                      {isMe && <span className="text-xs text-slate-400">(You)</span>}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {p.connected ? 'Online' : 'Reconnecting...'}
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-white">
-                    {p.username}{' '}
-                    {isMe && <span className="text-xs text-slate-400">(You)</span>}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {p.connected ? 'Online' : 'Reconnecting...'}
-                  </p>
-                </div>
+
+                <RoleBadge role={p.role} />
               </div>
 
-              <RoleBadge role={p.role} />
+              {showRoleMenu && (
+                <RoleMenu
+                  participant={p}
+                  onAssignRole={onAssignRole}
+                  onRemoveParticipant={onRemoveParticipant}
+                />
+              )}
             </li>
           );
         })}

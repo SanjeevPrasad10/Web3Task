@@ -21,6 +21,14 @@ export function normalizeRoomId(raw: unknown): string | null {
   return cleaned;
 }
 
+/**
+ * Checks if a role value is an assignable role ('moderator' or 'participant').
+ * 'host' cannot be assigned via assign_role.
+ */
+export function isValidAssignableRole(raw: unknown): raw is 'moderator' | 'participant' {
+  return raw === 'moderator' || raw === 'participant';
+}
+
 const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
 
 /**

@@ -207,6 +207,39 @@ export function useRoom() {
       }
     };
 
+    const handleRoleAssigned = (payload: {
+      userId: string;
+      username: string;
+      role: Role;
+      participants: Participant[];
+    }) => {
+      dispatch({ type: 'PARTICIPANTS_UPDATED', participants: payload.participants });
+      const roleLabel = payload.role === 'moderator' ? 'Moderator' : 'Participant';
+      if (payload.userId === myUserId) {
+        pushToast(`You are now a ${roleLabel}`, 'info');
+      } else {
+        pushToast(`${payload.username} is now a ${roleLabel}`, 'info');
+      }
+    };
+
+    const handleParticipantRemoved = (payload: {
+      userId: string;
+      username?: string;
+      participants: Participant[];
+    }) => {
+      dispatch({ type: 'PARTICIPANTS_UPDATED', participants: payload.participants });
+      if (payload.userId !== myUserId) {
+        pushToast(`${payload.username || 'A user'} was removed by the Host`, 'info');
+      }
+    };
+
+    const handleYouWereRemoved = (payload: { message?: string }) => {
+      activeSessionRef.current = null;
+      window.history.pushState(null, '', '/');
+      dispatch({ type: 'LEFT_ROOM' });
+      pushToast(payload?.message || 'You were removed from the room.', 'error');
+    };
+
     const handleSyncState = (payload: VideoState) => {
       dispatch({ type: 'SYNC_STATE', videoState: payload, receivedAt: Date.now() });
     };
@@ -221,6 +254,9 @@ export function useRoom() {
     socket.on('user_left', handleUserLeft);
     socket.on('participants_updated', handleParticipantsUpdated);
     socket.on('host_changed', handleHostChanged);
+    socket.on('role_assigned', handleRoleAssigned);
+    socket.on('participant_removed', handleParticipantRemoved);
+    socket.on('you_were_removed', handleYouWereRemoved);
     socket.on('sync_state', handleSyncState);
     socket.on('error', handleSocketError);
 
@@ -231,6 +267,9 @@ export function useRoom() {
       socket.off('user_left', handleUserLeft);
       socket.off('participants_updated', handleParticipantsUpdated);
       socket.off('host_changed', handleHostChanged);
+      socket.off('role_assigned', handleRoleAssigned);
+      socket.off('participant_removed', handleParticipantRemoved);
+      socket.off('you_were_removed', handleYouWereRemoved);
       socket.off('sync_state', handleSyncState);
       socket.off('error', handleSocketError);
     };
@@ -293,6 +332,30 @@ export function useRoom() {
     dispatch({ type: 'LEFT_ROOM' });
   }, [state.roomId]);
 
+  const assignRole = useCallback(
+    (userId: string, role: 'moderator' | 'participant') => {
+      if (!socket.connected) return;
+      socket.emit('assign_role', { userId, role }, (res: AckResponse) => {
+        if (!res.ok) {
+          pushToast(res.error, 'error');
+        }
+      });
+    },
+    [pushToast]
+  );
+
+  const removeParticipant = useCallback(
+    (userId: string) => {
+      if (!socket.connected) return;
+      socket.emit('remove_participant', { userId }, (res: AckResponse) => {
+        if (!res.ok) {
+          pushToast(res.error, 'error');
+        }
+      });
+    },
+    [pushToast]
+  );
+
   const dismissToast = useCallback((id: string) => {
     dispatch({ type: 'DISMISS_TOAST', id });
   }, []);
@@ -311,6 +374,8 @@ export function useRoom() {
     createRoom,
     joinRoom,
     leaveRoom,
+    assignRole,
+    removeParticipant,
     pushToast,
     dismissToast,
     clearError,

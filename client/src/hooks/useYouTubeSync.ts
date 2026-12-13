@@ -56,6 +56,8 @@ export function useYouTubeSync(
   const [displayTime, setDisplayTime] = useState(0);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
+  const canControl = myRole === 'host' || myRole === 'moderator';
+
   function markAsRemoteUpdate() {
     isRemoteUpdate.current = true;
     if (remoteTimerRef.current !== null) {
@@ -155,8 +157,13 @@ export function useYouTubeSync(
 
       setDisplayTime(currentTime);
 
-      // Do not treat server updates or buffering pauses as a manual seek
-      if (isRemoteUpdate.current || playerState === YT_BUFFERING || playerState === YT_UNSTARTED) {
+      // Only controllers (Host/Moderator) should detect and emit manual seeks
+      if (
+        !canControl ||
+        isRemoteUpdate.current ||
+        playerState === YT_BUFFERING ||
+        playerState === YT_UNSTARTED
+      ) {
         lastPolledRef.current = { time: currentTime, timestamp: now };
         return;
       }
@@ -183,7 +190,7 @@ export function useYouTubeSync(
     return () => {
       window.clearInterval(pollInterval);
     };
-  }, [isReady, playerRef, videoState?.videoId]);
+  }, [isReady, playerRef, videoState?.videoId, canControl]);
 
   // 4. Host emits heartbeat every 5 seconds so drifting viewers stay aligned
   useEffect(() => {
@@ -220,8 +227,8 @@ export function useYouTubeSync(
       setAutoplayBlocked(false);
     }
 
-    // Ignore events caused by incoming server sync_state updates
-    if (isRemoteUpdate.current) {
+    // Ignore events caused by incoming server sync_state updates or non-controllers
+    if (isRemoteUpdate.current || !canControl) {
       return;
     }
 

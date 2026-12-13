@@ -18,7 +18,7 @@
 | Room IDs | `nanoid` (`customAlphabet`) | Short, collision-resistant, human-readable room codes |
 | Deployment | Render (Single Web Service) | Supports persistent WebSockets and serves `client/dist` on the same origin |
 
-## 3. Folder Structure (Current — Phase 3)
+## 3. Folder Structure (Current — Phase 4)
 ```text
 Web3Task/
 ├── package.json            # Root scripts (dev, build, start)
@@ -30,15 +30,17 @@ Web3Task/
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── src/
-│       ├── config.ts       # Environment variables & room limits (PORT, maxParticipantsPerRoom, disconnectGraceMs)
-│       ├── types.ts        # Shared TypeScript interfaces (Role, Participant, VideoState, RoomSnapshot, AckResponse)
-│       ├── validators.ts   # generateRoomCode(), sanitizeUsername(), normalizeRoomId(), parseYouTubeId()
-│       ├── Room.ts         # OOP domain model for a room (participants, host promotion, play/pause/changeVideo)
-│       ├── RoomManager.ts  # OOP registry managing active Room instances in a Map
+│       ├── config.ts            # Environment variables & room limits
+│       ├── types.ts             # Shared TypeScript interfaces
+│       ├── validators.ts        # Room codes, username sanitization, YouTube IDs, role check
+│       ├── PermissionService.ts # Central role -> action permission lookup table
+│       ├── Room.ts              # OOP room model (participants, roles, ban, playback state)
+│       ├── RoomManager.ts       # OOP registry managing active Room instances in a Map
 │       ├── handlers/
-│       │   ├── RoomHandler.ts     # Socket.IO room events (create_room, join_room, leave_room, disconnect)
-│       │   └── PlaybackHandler.ts # Socket.IO video events (change_video, play, pause)
-│       └── index.ts        # Express + HTTP + Socket.IO server, auth middleware, /health, static client/dist
+│       │   ├── RoomHandler.ts     # Socket.IO room events (create/join/leave/disconnect)
+│       │   ├── PlaybackHandler.ts # Socket.IO video events (enforces PermissionService)
+│       │   └── RoleHandler.ts     # Socket.IO role events (assign_role, remove_participant)
+│       └── index.ts             # Express + HTTP + Socket.IO server, auth middleware, /health
 └── client/
     ├── package.json
     ├── tsconfig.json
@@ -53,15 +55,16 @@ Web3Task/
         ├── utils/
         │   └── youtube.ts  # parseYouTubeId() helper for pasting YouTube links
         ├── hooks/
-        │   ├── useRoom.ts          # Room state, socket listeners, sync_state updates, URL sync
+        │   ├── useRoom.ts          # Room state, socket listeners, role actions, URL sync
         │   ├── useYouTubePlayer.ts # Loads YouTube IFrame API once and creates YT.Player
-        │   └── useYouTubeSync.ts   # Applies sync_state with isRemoteUpdate loop guard & emits play/pause
+        │   └── useYouTubeSync.ts   # Applies sync_state, loop guard, seek poll, heartbeat, drift sync
         ├── components/
         │   ├── Landing.tsx         # Create Room & Join Room forms
-        │   ├── RoomPage.tsx        # Room header, copy invite code/link, VideoPlayer, participant panel
-        │   ├── VideoUrlInput.tsx   # Paste YouTube URL / ID form
-        │   ├── VideoPlayer.tsx     # 16:9 YouTube player + empty state + Play/Pause sync bar
-        │   ├── ParticipantList.tsx # Live list of participants with Host/You/Offline badges
+        │   ├── RoomPage.tsx        # Room header, copy link, VideoPlayer, participant panel
+        │   ├── VideoUrlInput.tsx   # Paste YouTube URL / ID form (disabled for Participants)
+        │   ├── VideoPlayer.tsx     # 16:9 YouTube player + View-Only overlay + Play/Pause/Seek bar
+        │   ├── ParticipantList.tsx # Live list of participants with role badges & Host RoleMenu
+        │   ├── RoleMenu.tsx        # Make Mod / Make Viewer / Remove buttons for Host
         │   └── Toasts.tsx          # Accessible toast notifications
         └── App.tsx         # Top-level view switcher (Landing vs RoomPage) & Toast container
 ```
@@ -87,7 +90,15 @@ Web3Task/
 - `client/src/components/Landing.tsx`, `RoomPage.tsx`, `ParticipantList.tsx`, `Toasts.tsx`: Accessible UI components for creating/joining rooms, copying invite links, viewing live participants/roles, and reading event notifications.
 - `server/src/handlers/PlaybackHandler.ts` (Phase 2–3): Listens for `change_video`, `play`, `pause`, `seek`, and `host_heartbeat`, validates inputs, updates `Room` video state, and broadcasts `sync_state`.
 - `client/src/hooks/useYouTubePlayer.ts` & `useYouTubeSync.ts` (Phase 2–3): Loads YouTube's IFrame API once, applies `sync_state` with the `isRemoteUpdate` loop guard, polls `getCurrentTime()` every 500ms to detect manual seeks, sends 5s Host heartbeats, corrects drift > 1s, and handles late-joiner timestamps.
-- `client/src/components/VideoUrlInput.tsx` & `VideoPlayer.tsx` (Phase 2–3): Lets users paste any YouTube URL/ID, renders the 16:9 YouTube player with live `MM:SS` time, `-10s` / `+10s`, Play/Pause buttons, and an autoplay-helper overlay if blocked.
+- `client/src/components/VideoUrlInput.tsx` & `VideoPlayer.tsx` (Phase 2–4): Lets Host/Moderators paste any YouTube URL/ID and control playback, while showing a view-only overlay and disabled controls to regular Participants.
+- `server/src/PermissionService.ts` (Phase 4): Holds the single role-to-action lookup table (`PermissionService.can(role, action)`).
+- `server/src/handlers/RoleHandler.ts` (Phase 4): Handles `assign_role` and `remove_participant` (Host only), kicking removed sockets and broadcasting `role_assigned` / `participant_removed`.
+- `client/src/components/RoleMenu.tsx` (Phase 4): Host-only action buttons per user (`Make Mod`, `Make Viewer`, `Remove`).
+
+### Execution Flow: Role Enforcement & Assignment (Phase 4)
+1. **Forged Event Blocked:** Even if a Participant runs `socket.emit('pause')` in the browser console, `PlaybackHandler` checks `PermissionService.can('participant', 'pause')` using the role saved on the server (`Room`), rejects it, and emits `error` (`FORBIDDEN`).
+2. **Assign Role:** Host clicks **Make Mod** in `RoleMenu.tsx` -> emits `assign_role { userId, role: 'moderator' }` -> `RoleHandler` verifies Host permission, calls `room.setRole()`, and emits `role_assigned` -> UI unlocks controls for that user immediately.
+3. **Remove Participant:** Host clicks **Remove** -> `RoleHandler` calls `room.banAndRemove()`, emits `you_were_removed` to the target, kicks their socket from the Socket.IO room, and emits `participant_removed` to the room.
 
 ### Execution Flow: Seek, Late Join & Drift Sync (Phase 3)
 1. **Manual Seek:** When a user drags YouTube's timeline bar (or clicks `-10s`/`+10s`), the 500ms poll in `useYouTubeSync.ts` notices `|currentTime - expectedTime| > 1.5s` and emits `seek { time }`. `PlaybackHandler` updates `Room.seek(time)` and broadcasts `sync_state` so everyone jumps together.
@@ -119,7 +130,7 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `state: VideoState` (`videoId`, `playState`, `currentTime`, `serverTime`)
   - **Host Promotion Rule**: On Host exit, `promoteNextHost()` picks the earliest-joined connected participant (or earliest-joined participant if all are briefly offline) by `joinedAt` ascending.
 
-## 6. API & WebSocket Documentation (Phase 3)
+## 6. API & WebSocket Documentation (Phase 4)
 ### HTTP Endpoints
 - `GET /health` → Returns `{ ok: true, service: "watch-party-server", env, activeRooms, timestamp }`
 
@@ -144,6 +155,16 @@ Phase 1 stores state in RAM inside clean TypeScript OOP classes instead of an ex
   - `host_heartbeat({ currentTime, playState })` → Host sends every 5s; server relays live `sync_state` to other viewers (`socket.to(roomId)`).
 - **Server → Room Broadcasts**:
   - `sync_state`: `{ videoId, playState, currentTime, serverTime }`
+  - `error`: `{ code, message }` (sent to the offending socket)
+
+### Socket.IO Role Management Events (Phase 4)
+- **Client → Server (Host only, with `ack`)**:
+  - `assign_role({ userId, role })` → Sets `'moderator'` or `'participant'` (never `'host'`, cannot target self), broadcasts `role_assigned`.
+  - `remove_participant({ userId })` → Bans `userId` from rejoining, kicks socket, emits `you_were_removed` to target and `participant_removed` to room.
+- **Server → Clients Broadcasts**:
+  - `role_assigned`: `{ userId, username, role, participants }`
+  - `participant_removed`: `{ userId, username, participants }`
+  - `you_were_removed`: `{ roomId, message }` (sent directly to kicked user)
 
 ## 7. How to Run the Project
 ```bash
