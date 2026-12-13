@@ -19,15 +19,15 @@ export function Toasts({ toasts, onDismiss }: ToastsProps) {
       {toasts.map((toast) => {
         const tone =
           toast.variant === 'error'
-            ? 'border-[#C84B31]/40 bg-[#FBF0ED] text-[#8E2A16]'
+            ? 'border-[#FF6B6B]/45 bg-[#2A1520] text-[#FFB2B2]'
             : toast.variant === 'success'
-              ? 'border-[#2A6F68]/40 bg-[#EEF6F5] text-[#1D524C]'
-              : 'border-[#E5DDD0] bg-[#F2ECE1] text-[#1E1B18]';
+              ? 'border-[#7C5CFF]/45 bg-[#1D1B38] text-[#D7CEFF]'
+              : 'border-[#232942] bg-[#141829] text-[#F3F4F8]';
 
         return (
           <div
             key={toast.id}
-            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-md ${tone}`}
+            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur ${tone}`}
           >
             <span>{toast.message}</span>
             <button

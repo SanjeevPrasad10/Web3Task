@@ -20,12 +20,12 @@ export function RoleMenu({
   const isModerator = participant.role === 'moderator';
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#E5DDD0] pt-2">
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#232942] pt-2">
       {isModerator ? (
         <button
           type="button"
           onClick={() => onAssignRole(participant.userId, 'participant')}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#E5DDD0] bg-[#FBF8F3] hover:bg-[#EAE1D3] px-2.5 py-1 text-xs font-medium text-[#1E1B18] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-lg border border-[#232942] bg-[#141829] hover:bg-[#1E243D] px-2.5 py-1 text-xs font-medium text-[#F3F4F8] transition-colors cursor-pointer"
         >
           <User className="h-3 w-3" />
           <span>Make Viewer</span>
@@ -34,7 +34,7 @@ export function RoleMenu({
         <button
           type="button"
           onClick={() => onAssignRole(participant.userId, 'moderator')}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#2A6F68]/30 bg-[#2A6F68]/10 hover:bg-[#2A6F68]/20 px-2.5 py-1 text-xs font-medium text-[#2A6F68] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-lg border border-[#7C5CFF]/35 bg-[#7C5CFF]/15 hover:bg-[#7C5CFF]/25 px-2.5 py-1 text-xs font-medium text-[#C1B2FF] transition-colors cursor-pointer"
         >
           <Shield className="h-3 w-3" />
           <span>Make Mod</span>
@@ -44,7 +44,7 @@ export function RoleMenu({
       <button
         type="button"
         onClick={() => onTransferHost(participant.userId)}
-        className="inline-flex items-center gap-1 rounded-lg border border-amber-700/25 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-xs font-medium text-amber-900 transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1 text-xs font-medium text-amber-200 transition-colors cursor-pointer"
       >
         <Crown className="h-3 w-3" />
         <span>Make Host</span>
@@ -53,7 +53,7 @@ export function RoleMenu({
       <button
         type="button"
         onClick={() => onRemoveParticipant(participant.userId)}
-        className="inline-flex items-center gap-1 rounded-lg border border-[#C84B31]/30 bg-[#C84B31]/10 hover:bg-[#C84B31]/20 px-2.5 py-1 text-xs font-medium text-[#9F331D] transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1 rounded-lg border border-[#FF6B6B]/35 bg-[#FF6B6B]/10 hover:bg-[#FF6B6B]/20 px-2.5 py-1 text-xs font-medium text-[#FF9494] transition-colors cursor-pointer"
       >
         <UserX className="h-3 w-3" />
         <span>Remove</span>
