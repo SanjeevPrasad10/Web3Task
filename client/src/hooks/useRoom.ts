@@ -360,7 +360,27 @@ export function useRoom() {
       pushToast(payload.message || 'Something went wrong', 'error');
     };
 
+    // If the server restarted (e.g. Render redeploy), the old HMAC token becomes invalid.
+    // Fetch a fresh token once and reconnect instead of failing silently in the background.
+    let isRefreshingToken = false;
+    const handleConnectError = async (error: Error) => {
+      const msg = error?.message ? error.message.toLowerCase() : '';
+      if (msg.includes('session token') && !isRefreshingToken) {
+        isRefreshingToken = true;
+        try {
+          const session = await ensureSessionAuth(true);
+          setMyUserId(session.userId);
+          socket.connect();
+        } catch {
+          // Let Socket.IO's normal retry handle transient network failures
+        } finally {
+          isRefreshingToken = false;
+        }
+      }
+    };
+
     socket.on('connect', handleConnect);
+    socket.on('connect_error', handleConnectError);
     socket.on('disconnect', handleDisconnect);
     socket.on('user_joined', handleUserJoined);
     socket.on('user_left', handleUserLeft);
@@ -377,6 +397,7 @@ export function useRoom() {
 
     return () => {
       socket.off('connect', handleConnect);
+      socket.off('connect_error', handleConnectError);
       socket.off('disconnect', handleDisconnect);
       socket.off('user_joined', handleUserJoined);
       socket.off('user_left', handleUserLeft);

@@ -13,9 +13,9 @@ const YT_CUED = 5;
 // Timing settings for sync
 const SEEK_POLL_MS = 500;
 const SEEK_JUMP_THRESHOLD_SEC = 1.5;
-const DRIFT_THRESHOLD_SEC = 0.55;
-const HEARTBEAT_MS = 3000;
-const SEEK_BUFFER_LEAD_SEC = 0.25;
+const DRIFT_THRESHOLD_SEC = 1.2;
+const HEARTBEAT_MS = 5000;
+const SEEK_BUFFER_LEAD_SEC = 0.15;
 const PAUSE_DEBOUNCE_MS = 350;
 
 /**
@@ -128,21 +128,24 @@ export function useYouTubeSync(
     const alreadySeekingThere =
       isRemoteUpdate.current && Math.abs(displayTimeRef.current - compareTarget) <= 1.0;
 
-    // Always apply large seeks (> 2.5s) even if buffering; correct small drift > 0.55s
+    // When paused, only seek on larger jumps (> 2.5s) so normal Pause clicks don't re-trigger playback.
+    // When playing, correct drift > 1.2s once not buffering, and always apply jumps > 2.5s.
     const needsSeek =
       !alreadySeekingThere &&
-      (drift > 2.5 || (currentPlayerState !== YT_BUFFERING && drift > DRIFT_THRESHOLD_SEC));
+      (videoState.playState === 'paused'
+        ? drift > 2.5
+        : drift > 2.5 || (currentPlayerState !== YT_BUFFERING && drift > DRIFT_THRESHOLD_SEC));
     const needsPlay = videoState.playState === 'playing' && currentPlayerState !== YT_PLAYING;
     const needsPause =
       videoState.playState === 'paused' &&
-      currentPlayerState !== YT_PAUSED &&
-      currentPlayerState !== YT_CUED;
+      (needsSeek ||
+        (currentPlayerState !== YT_PAUSED && currentPlayerState !== YT_CUED));
 
-    // Give YouTube extra time (1200ms) when seeking so slow chunk loads don't echo a fake seek
+    // Give YouTube time to settle without blocking Host clicks for too long
     if (needsSeek) {
-      markAsRemoteUpdate(1200);
+      markAsRemoteUpdate(800);
     } else if (needsPlay || needsPause) {
-      markAsRemoteUpdate(600);
+      markAsRemoteUpdate(500);
     }
 
     if (needsSeek) {
@@ -350,8 +353,9 @@ export function useYouTubeSync(
   function sendSeek(time: number, moveLocalPlayer = false) {
     clearPauseDebounce();
     const safeTime = Math.max(0, time);
+    // Guard against echo jumps while YouTube buffers the new timestamp
+    markAsRemoteUpdate(900);
     if (moveLocalPlayer && playerRef.current) {
-      markAsRemoteUpdate(1200);
       playerRef.current.seekTo(safeTime, true);
     }
     lastPolledRef.current = { time: safeTime, timestamp: Date.now() };
