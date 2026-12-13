@@ -2,7 +2,7 @@
 
 A real-time YouTube Watch Party web app built with React, TypeScript, Express, Socket.IO, and the YouTube IFrame Player API. Multiple users join a room by code or invite link and watch videos together with server-enforced role permissions.
 
-- **Live URL:** _Add Render URL after deployment_
+- **Live URL:** https://web3task-z2yv.onrender.com/
 
 ---
 
