@@ -3,9 +3,9 @@ import { io, type Socket } from 'socket.io-client';
 const USER_ID_STORAGE_KEY = 'synctube_user_id';
 const USERNAME_STORAGE_KEY = 'synctube_username';
 
-//If the userId already exists in the browser's localstorage then use that ID;
+// Use sessionStorage so each browser tab has its own userId while still surviving F5 page refresh
 export function getStableUserId(): string {
-  const existing = localStorage.getItem(USER_ID_STORAGE_KEY);
+  const existing = sessionStorage.getItem(USER_ID_STORAGE_KEY);
   if (existing && existing.trim().length >= 6) {
     return existing;
   }
@@ -15,16 +15,16 @@ export function getStableUserId(): string {
       ? crypto.randomUUID()
       : `user_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
-  localStorage.setItem(USER_ID_STORAGE_KEY, generated);
+  sessionStorage.setItem(USER_ID_STORAGE_KEY, generated);
   return generated;
 }
 
 export function getSavedUsername(): string {
-  return localStorage.getItem(USERNAME_STORAGE_KEY) || '';
+  return sessionStorage.getItem(USERNAME_STORAGE_KEY) || '';
 }
 
 export function saveUsername(name: string): void {
-  localStorage.setItem(USERNAME_STORAGE_KEY, name);
+  sessionStorage.setItem(USERNAME_STORAGE_KEY, name);
 }
 
 const serverUrl = import.meta.env.VITE_SERVER_URL || undefined;

@@ -66,7 +66,7 @@ export function VideoPlayer({
         onSuggestVideo={(videoId) => onRequestAction('change_video', { videoId })}
       />
 
-      <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[#232942] bg-[#06070D] shadow-lg">
+      <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[#352A27] bg-[#0E0B0A] shadow-xl shadow-black/35">
         {/* Always keep this mount container sized in the DOM so YT.Player loads cleanly */}
         <div ref={containerRef} className="absolute inset-0 h-full w-full" />
 
@@ -76,20 +76,20 @@ export function VideoPlayer({
             title="View-only mode: Host and Moderators control playback"
             className="absolute inset-0 z-10 cursor-not-allowed"
           >
-            <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#232942] bg-[#0B0D17]/90 px-3 py-1 text-xs font-medium text-[#F3F4F8]">
-              <Lock className="h-3 w-3 text-[#FF6B6B]" />
+            <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#352A27] bg-[#14100F]/90 px-3 py-1 text-xs font-medium text-[#FBF4EF]">
+              <Lock className="h-3 w-3 text-[#FF7A45]" />
               View Only
             </span>
           </div>
         )}
 
         {!hasVideo && (
-          <div className="absolute inset-0 z-10 flex h-full w-full flex-col items-center justify-center p-6 text-center bg-[#141829]">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1E243D] text-[#7C5CFF]">
+          <div className="absolute inset-0 z-10 flex h-full w-full flex-col items-center justify-center p-6 text-center bg-[#211A18]">
+            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2B221F] text-[#FF7A45]">
               <Tv className="h-7 w-7" />
             </div>
-            <h2 className="text-lg font-semibold text-[#F3F4F8]">No Video Loaded Yet</h2>
-            <p className="mt-1 max-w-md text-sm text-[#A1A8C3]">
+            <h2 className="text-lg font-semibold text-[#FBF4EF]">No Video Loaded Yet</h2>
+            <p className="mt-1 max-w-md text-sm text-[#A89690]">
               {canControl
                 ? 'Paste any YouTube URL above to load it for everyone in this room.'
                 : 'Wait for the Host or Moderator to load a video, or suggest one above.'}
@@ -98,14 +98,14 @@ export function VideoPlayer({
         )}
 
         {hasVideo && autoplayBlocked && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0D17]/85 p-6 text-center backdrop-blur-xs">
-            <p className="mb-3 text-sm font-medium text-[#F3F4F8]">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#14100F]/85 p-6 text-center backdrop-blur-xs">
+            <p className="mb-3 text-sm font-medium text-[#FBF4EF]">
               Your browser paused autoplay until you interact with the player.
             </p>
             <button
               type="button"
               onClick={joinLivePlayback}
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#7C5CFF] hover:bg-[#6A48EE] px-5 text-base font-semibold text-white transition-colors cursor-pointer"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-[#FF7A45] to-[#FFC857] hover:brightness-110 px-5 text-base font-semibold text-[#14100F] transition-all cursor-pointer"
             >
               <Volume2 className="h-5 w-5" />
               <span>Join Playback in Sync</span>
@@ -115,25 +115,25 @@ export function VideoPlayer({
       </div>
 
       {/* Play/Pause/Seek sync bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#232942] bg-[#141829] px-4 py-3">
-        <div className="flex items-center gap-3 text-sm text-[#F3F4F8]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#352A27] bg-[#211A18] px-4 py-3 shadow-md shadow-black/25">
+        <div className="flex items-center gap-3 text-sm text-[#FBF4EF]">
           {hasVideo ? (
             <>
               <span>
                 Status:{' '}
-                <strong className={isPlaying ? 'text-[#FF6B6B]' : 'text-amber-300'}>
+                <strong className={isPlaying ? 'text-[#FFC857]' : 'text-[#A89690]'}>
                   {isPlaying ? 'Playing' : 'Paused'}
                 </strong>
               </span>
-              <span className="rounded-md bg-[#0B0D17] border border-[#232942] px-2 py-0.5 font-mono text-xs font-semibold text-[#F3F4F8]">
+              <span className="rounded-lg bg-[#14100F] border border-[#352A27] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#FBF4EF]">
                 {formatTime(displayTime)}
               </span>
-              <span className="text-xs text-[#8D95B2] font-mono hidden sm:inline">
+              <span className="text-xs text-[#A89690] font-mono hidden sm:inline">
                 ({videoState?.videoId})
               </span>
             </>
           ) : (
-            <span className="text-[#8D95B2]">Waiting for someone to load a video</span>
+            <span className="text-[#A89690]">Waiting for someone to load a video</span>
           )}
         </div>
 
@@ -143,7 +143,7 @@ export function VideoPlayer({
             disabled={controlsDisabled}
             title={disabledTitle}
             onClick={() => sendSeek(displayTime - 10)}
-            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[#232942] bg-[#0B0D17] hover:bg-[#1E243D] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-[#F3F4F8] transition-colors cursor-pointer"
+            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[#352A27] bg-[#14100F] hover:bg-[#2B221F] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-[#FBF4EF] transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>-10s</span>
@@ -154,7 +154,7 @@ export function VideoPlayer({
             disabled={controlsDisabled}
             title={disabledTitle}
             onClick={() => sendSeek(displayTime + 10)}
-            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[#232942] bg-[#0B0D17] hover:bg-[#1E243D] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-[#F3F4F8] transition-colors cursor-pointer"
+            className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[#352A27] bg-[#14100F] hover:bg-[#2B221F] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs sm:text-sm font-medium text-[#FBF4EF] transition-colors cursor-pointer"
           >
             <RotateCw className="h-3.5 w-3.5" />
             <span>+10s</span>
@@ -165,7 +165,7 @@ export function VideoPlayer({
             disabled={controlsDisabled}
             title={disabledTitle}
             onClick={sendPlay}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#7C5CFF] hover:bg-[#6A48EE] disabled:opacity-40 disabled:cursor-not-allowed px-4 text-sm font-medium text-white transition-colors cursor-pointer"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#FF7A45] hover:bg-[#FF8C5E] disabled:opacity-40 disabled:cursor-not-allowed px-4 text-sm font-semibold text-[#14100F] transition-colors cursor-pointer"
           >
             <Play className="h-4 w-4 fill-current" />
             <span>Play</span>
@@ -176,7 +176,7 @@ export function VideoPlayer({
             disabled={controlsDisabled}
             title={disabledTitle}
             onClick={sendPause}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#232942] bg-[#1E243D] hover:bg-[#272F4F] disabled:opacity-40 disabled:cursor-not-allowed px-4 text-sm font-medium text-[#F3F4F8] transition-colors cursor-pointer"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#352A27] bg-[#2B221F] hover:bg-[#382C28] disabled:opacity-40 disabled:cursor-not-allowed px-4 text-sm font-medium text-[#FBF4EF] transition-colors cursor-pointer"
           >
             <Pause className="h-4 w-4" />
             <span>Pause</span>
@@ -185,8 +185,8 @@ export function VideoPlayer({
       </div>
 
       {!canControl && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#7C5CFF]/30 bg-[#7C5CFF]/10 px-4 py-3">
-          <p className="text-xs font-medium text-[#F3F4F8]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FF7A45]/35 bg-[#FF7A45]/10 px-4 py-3">
+          <p className="text-xs font-medium text-[#FBF4EF]">
             View-only mode: request playback changes for Host or Moderator approval.
           </p>
 
@@ -195,7 +195,7 @@ export function VideoPlayer({
               type="button"
               disabled={!hasVideo}
               onClick={() => onRequestAction(isPlaying ? 'pause' : 'play', {})}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#7C5CFF] hover:bg-[#6A48EE] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-[#FF7A45] hover:bg-[#FF8C5E] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-semibold text-[#14100F] transition-colors cursor-pointer"
             >
               <span>{isPlaying ? 'Request Pause' : 'Request Play'}</span>
             </button>
@@ -206,7 +206,7 @@ export function VideoPlayer({
               onClick={() =>
                 onRequestAction('seek', { time: Math.max(0, Math.round(displayTime - 10)) })
               }
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#232942] bg-[#141829] hover:bg-[#1E243D] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-medium text-[#F3F4F8] transition-colors cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#352A27] bg-[#211A18] hover:bg-[#2B221F] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-medium text-[#FBF4EF] transition-colors cursor-pointer"
             >
               <span>Request -10s</span>
             </button>
@@ -215,7 +215,7 @@ export function VideoPlayer({
               type="button"
               disabled={!hasVideo}
               onClick={() => onRequestAction('seek', { time: Math.round(displayTime + 10) })}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#232942] bg-[#141829] hover:bg-[#1E243D] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-medium text-[#F3F4F8] transition-colors cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#352A27] bg-[#211A18] hover:bg-[#2B221F] disabled:opacity-40 disabled:cursor-not-allowed px-3 text-xs font-medium text-[#FBF4EF] transition-colors cursor-pointer"
             >
               <span>Request +10s</span>
             </button>

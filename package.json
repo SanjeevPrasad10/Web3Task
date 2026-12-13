@@ -9,12 +9,10 @@
     "dev:client": "npm run dev --prefix client",
     "dev": "concurrently -n SERVER,CLIENT -c cyan,green \"npm run dev:server\" \"npm run dev:client\"",
     "build": "npm run install:all && npm run build --prefix client && npm run build --prefix server",
-    "start": "node server/dist/index.js"
+    "start": "node server/dist/index.js",
+    "test": "npm --prefix server test"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"
-  },
-  "dependencies": {
-    "devboard": "file:../DevBoard"
   }
 }

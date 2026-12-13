@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Play, Users, Sparkles, ArrowRight } from 'lucide-react';
 import { getSavedUsername } from '../socket';
 
@@ -8,6 +8,7 @@ interface LandingProps {
   error: string | null;
   onCreateRoom: (username: string) => void;
   onJoinRoom: (roomCode: string, username: string) => void;
+  onClearInvite: () => void;
   onClearError: () => void;
 }
 
@@ -17,11 +18,16 @@ export function Landing({
   error,
   onCreateRoom,
   onJoinRoom,
+  onClearInvite,
   onClearError,
 }: LandingProps) {
   const [username, setUsername] = useState(() => getSavedUsername());
   const [roomCode, setRoomCode] = useState(() => initialRoomCode || '');
   const [localError, setLocalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRoomCode(initialRoomCode || '');
+  }, [initialRoomCode]);
 
   const displayError = localError || error;
 
@@ -70,27 +76,39 @@ export function Landing({
   };
 
   return (
-    <main className="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-[#0B0D17] text-[#F3F4F8]">
-      <div className="w-full max-w-lg rounded-2xl border border-[#232942] bg-[#141829] p-6 sm:p-8 shadow-2xl">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#7C5CFF]/15 border border-[#7C5CFF]/35 text-[#7C5CFF]">
+    <main className="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-[#14100F] text-[#FBF4EF]">
+      <div className="w-full max-w-lg rounded-2xl border border-[#352A27] bg-[#211A18] p-6 sm:p-8 shadow-xl shadow-black/35">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF7A45] to-[#FFC857] text-[#14100F] shadow-md shadow-[#FF7A45]/25">
             <Play className="h-5 w-5 fill-current" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#F3F4F8]">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#FBF4EF]">
               SyncTube Watch Party
             </h1>
-            <p className="text-sm text-[#A1A8C3]">
+            <p className="text-sm text-[#A89690]">
               Watch YouTube videos together in real-time sync
             </p>
           </div>
         </div>
 
         {initialRoomCode && (
-          <div className="mt-5 rounded-xl border border-[#7C5CFF]/35 bg-[#7C5CFF]/10 px-4 py-3 text-sm text-[#F3F4F8]">
-            You were invited to room{' '}
-            <span className="font-mono font-bold text-[#B8A5FF]">{initialRoomCode}</span>. Enter your
-            name below to join.
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FF7A45]/35 bg-[#FF7A45]/12 px-4 py-3 text-sm text-[#FBF4EF]">
+            <span>
+              You were invited to room{' '}
+              <span className="font-mono font-bold text-[#FFC857]">{initialRoomCode}</span>. Enter
+              your name below to join.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setLocalError(null);
+                onClearInvite();
+              }}
+              className="text-xs font-semibold text-[#FFC857] hover:underline cursor-pointer"
+            >
+              Create new room instead
+            </button>
           </div>
         )}
 
@@ -98,7 +116,7 @@ export function Landing({
           <div
             role="alert"
             aria-live="assertive"
-            className="mt-5 rounded-xl border border-[#FF6B6B]/40 bg-[#FF6B6B]/10 px-4 py-3 text-sm text-[#FF9E9E]"
+            className="mt-5 rounded-xl border border-rose-400/45 bg-rose-950/50 px-4 py-3 text-sm text-rose-200"
           >
             {displayError}
           </div>
@@ -108,9 +126,9 @@ export function Landing({
           <div>
             <label
               htmlFor="display-name"
-              className="block text-sm font-medium text-[#F3F4F8] mb-1.5"
+              className="block text-sm font-medium text-[#FBF4EF] mb-1.5"
             >
-              Your Display Name <span className="text-[#FF6B6B]" aria-hidden="true">*</span>
+              Your Display Name <span className="text-[#FF7A45]" aria-hidden="true">*</span>
             </label>
             <input
               id="display-name"
@@ -126,16 +144,16 @@ export function Landing({
               spellCheck={false}
               placeholder="e.g. Sanjeev"
               aria-invalid={Boolean(displayError)}
-              className="w-full min-h-12 rounded-xl border border-[#232942] bg-[#0B0D17] px-4 text-base text-[#F3F4F8] placeholder:text-[#6E7694] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CFF]"
+              className="w-full min-h-12 rounded-xl border border-[#352A27] bg-[#14100F] px-4 text-base text-[#FBF4EF] placeholder:text-[#786862] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A45]"
             />
-            <p className="mt-1 text-xs text-[#8D95B2]">1–30 characters visible to others in the room.</p>
+            <p className="mt-1 text-xs text-[#A89690]">1–30 characters visible to others in the room.</p>
           </div>
 
           {!initialRoomCode && (
             <button
               type="submit"
               disabled={joining}
-              className="w-full min-h-12 flex items-center justify-center gap-2 rounded-xl bg-[#7C5CFF] hover:bg-[#6A48EE] disabled:opacity-60 px-4 font-semibold text-white transition-colors cursor-pointer"
+              className="w-full min-h-12 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FF7A45] to-[#FFC857] hover:brightness-110 disabled:opacity-60 px-4 font-semibold text-[#14100F] shadow-md shadow-[#FF7A45]/20 transition-all cursor-pointer"
             >
               <Sparkles className="h-4 w-4" />
               {joining ? 'Creating room...' : 'Create Watch Room'}
@@ -144,11 +162,11 @@ export function Landing({
         </form>
 
         <div className="my-6 flex items-center gap-3">
-          <div className="h-px flex-1 bg-[#232942]" />
-          <span className="text-xs uppercase tracking-wider text-[#8D95B2]">
+          <div className="h-px flex-1 bg-[#352A27]" />
+          <span className="text-xs uppercase tracking-wider text-[#A89690]">
             {initialRoomCode ? 'Join Invited Room' : 'Or join with code'}
           </span>
-          <div className="h-px flex-1 bg-[#232942]" />
+          <div className="h-px flex-1 bg-[#352A27]" />
         </div>
 
         <form onSubmit={handleJoin} className="flex flex-col sm:flex-row gap-3">
@@ -167,13 +185,13 @@ export function Landing({
               autoCapitalize="characters"
               spellCheck={false}
               placeholder="Enter code (e.g. XK92PA)"
-              className="w-full min-h-12 rounded-xl border border-[#232942] bg-[#0B0D17] px-4 font-mono text-base uppercase tracking-wider text-[#F3F4F8] placeholder:text-[#6E7694] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C5CFF]"
+              className="w-full min-h-12 rounded-xl border border-[#352A27] bg-[#14100F] px-4 font-mono text-base uppercase tracking-wider text-[#FBF4EF] placeholder:text-[#786862] placeholder:font-sans placeholder:normal-case placeholder:tracking-normal focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7A45]"
             />
           </div>
           <button
             type="submit"
             disabled={joining}
-            className="min-h-12 flex items-center justify-center gap-2 rounded-xl border border-[#232942] bg-[#1E243D] hover:bg-[#272F4F] disabled:opacity-60 px-5 font-semibold text-[#F3F4F8] transition-colors cursor-pointer"
+            className="min-h-12 flex items-center justify-center gap-2 rounded-xl bg-[#FF7A45] hover:bg-[#FF8C5E] disabled:opacity-60 px-5 font-semibold text-[#14100F] transition-colors cursor-pointer"
           >
             <Users className="h-4 w-4" />
             <span>{joining ? 'Joining...' : 'Join'}</span>

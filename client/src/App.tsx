@@ -47,6 +47,19 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Re-check URL whenever leaving a room since pushState('/') does not trigger popstate
+  useEffect(() => {
+    if (!roomId) {
+      setInitialRoomCode(extractRoomCodeFromPath(window.location.pathname));
+    }
+  }, [roomId]);
+
+  const handleClearInvite = () => {
+    window.history.replaceState(null, '', '/');
+    setInitialRoomCode(null);
+    clearError();
+  };
+
   return (
     <>
       {roomId ? (
@@ -77,6 +90,7 @@ export default function App() {
           error={error}
           onCreateRoom={createRoom}
           onJoinRoom={joinRoom}
+          onClearInvite={handleClearInvite}
           onClearError={clearError}
         />
       )}

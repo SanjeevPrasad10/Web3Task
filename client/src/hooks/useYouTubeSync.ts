@@ -10,12 +10,13 @@ const YT_PAUSED = 2;
 const YT_BUFFERING = 3;
 const YT_CUED = 5;
 
-// Timing settings for Phase 3 sync
+// Timing settings for sync
 const SEEK_POLL_MS = 500;
 const SEEK_JUMP_THRESHOLD_SEC = 1.5;
 const DRIFT_THRESHOLD_SEC = 1.0;
 const HEARTBEAT_MS = 5000;
 const NETWORK_DELAY_ALLOWANCE_SEC = 0.15;
+const PAUSE_DEBOUNCE_MS = 350;
 
 /**
  * Calculates the video timestamp right now using the time elapsed since the
@@ -37,7 +38,7 @@ function getTargetTime(state: VideoState, receivedAt: number | null): number {
 /**
  * Syncs the local YouTube player with the server's VideoState:
  * - Play / Pause / Load video
- * - Seek detection (500ms polling)
+ * - Seek detection (handles both dragging the scrubber bar and -10s/+10s buttons)
  * - Drift correction (1s threshold) & 5s Host heartbeat
  */
 export function useYouTubeSync(
@@ -50,6 +51,7 @@ export function useYouTubeSync(
 ) {
   const isRemoteUpdate = useRef(false);
   const remoteTimerRef = useRef<number | null>(null);
+  const pauseDebounceRef = useRef<number | null>(null);
   const loadedVideoIdRef = useRef<string | null>(null);
   const lastPolledRef = useRef<{ time: number; timestamp: number } | null>(null);
 
@@ -66,7 +68,14 @@ export function useYouTubeSync(
     remoteTimerRef.current = window.setTimeout(() => {
       isRemoteUpdate.current = false;
       remoteTimerRef.current = null;
-    }, 600);
+    }, 500);
+  }
+
+  function clearPauseDebounce() {
+    if (pauseDebounceRef.current !== null) {
+      window.clearTimeout(pauseDebounceRef.current);
+      pauseDebounceRef.current = null;
+    }
   }
 
   // 1. Apply incoming sync_state updates to the YouTube player
@@ -80,16 +89,15 @@ export function useYouTubeSync(
       return;
     }
 
-    markAsRemoteUpdate();
-
     const targetTime = getTargetTime(videoState, videoReceivedAt);
-    lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
-    setDisplayTime(targetTime);
-
     const isDifferentVideo = videoState.videoId !== loadedVideoIdRef.current;
 
     if (isDifferentVideo) {
+      markAsRemoteUpdate();
+      lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
+      setDisplayTime(targetTime);
       loadedVideoIdRef.current = videoState.videoId;
+
       if (videoState.playState === 'playing') {
         player.loadVideoById(videoState.videoId, targetTime);
       } else {
@@ -102,18 +110,27 @@ export function useYouTubeSync(
     const currentPlayerTime = player.getCurrentTime();
     const drift = Math.abs(currentPlayerTime - targetTime);
 
-    // Correct seek or drift if difference is > 1 second (skip while buffering)
-    if (currentPlayerState !== YT_BUFFERING && drift > DRIFT_THRESHOLD_SEC) {
+    const needsSeek = currentPlayerState !== YT_BUFFERING && drift > DRIFT_THRESHOLD_SEC;
+    const needsPlay = videoState.playState === 'playing' && currentPlayerState !== YT_PLAYING;
+    const needsPause =
+      videoState.playState === 'paused' &&
+      currentPlayerState !== YT_PAUSED &&
+      currentPlayerState !== YT_CUED;
+
+    // Only set remote guard when we actually instruct the YouTube player to change
+    if (needsSeek || needsPlay || needsPause) {
+      markAsRemoteUpdate();
+    }
+
+    if (needsSeek) {
+      lastPolledRef.current = { time: targetTime, timestamp: Date.now() };
+      setDisplayTime(targetTime);
       player.seekTo(targetTime, true);
     }
 
-    if (videoState.playState === 'playing' && currentPlayerState !== YT_PLAYING) {
+    if (needsPlay) {
       player.playVideo();
-    } else if (
-      videoState.playState === 'paused' &&
-      currentPlayerState !== YT_PAUSED &&
-      currentPlayerState !== YT_CUED
-    ) {
+    } else if (needsPause) {
       setAutoplayBlocked(false);
       player.pauseVideo();
     }
@@ -141,6 +158,45 @@ export function useYouTubeSync(
     };
   }, [isReady, playerRef, videoState]);
 
+  // Helper: checks if the player jumped > 1.5s compared to our last expected position
+  function checkAndEmitSeekIfJumped(): boolean {
+    const player = playerRef.current;
+    if (!player || !canControl || isRemoteUpdate.current) {
+      return false;
+    }
+
+    const currentTime = player.getCurrentTime();
+    const playerState = player.getPlayerState();
+    const now = Date.now();
+
+    if (playerState === YT_UNSTARTED) {
+      lastPolledRef.current = { time: currentTime, timestamp: now };
+      return false;
+    }
+
+    if (!lastPolledRef.current) {
+      lastPolledRef.current = { time: currentTime, timestamp: now };
+      return false;
+    }
+
+    const elapsedSec = (now - lastPolledRef.current.timestamp) / 1000;
+    const expectedTime =
+      playerState === YT_PLAYING
+        ? lastPolledRef.current.time + elapsedSec
+        : lastPolledRef.current.time;
+
+    const jump = Math.abs(currentTime - expectedTime);
+    lastPolledRef.current = { time: currentTime, timestamp: now };
+
+    if (jump > SEEK_JUMP_THRESHOLD_SEC) {
+      clearPauseDebounce();
+      sendSeek(currentTime);
+      return true;
+    }
+
+    return false;
+  }
+
   // 3. Poll player.getCurrentTime() every 500ms to detect manual seeking
   useEffect(() => {
     if (!isReady || !videoState?.videoId) {
@@ -152,39 +208,14 @@ export function useYouTubeSync(
       if (!player) return;
 
       const currentTime = player.getCurrentTime();
-      const playerState = player.getPlayerState();
-      const now = Date.now();
-
       setDisplayTime(currentTime);
 
-      // Only controllers (Host/Moderator) should detect and emit manual seeks
-      if (
-        !canControl ||
-        isRemoteUpdate.current ||
-        playerState === YT_BUFFERING ||
-        playerState === YT_UNSTARTED
-      ) {
-        lastPolledRef.current = { time: currentTime, timestamp: now };
+      if (!canControl || isRemoteUpdate.current) {
+        lastPolledRef.current = { time: currentTime, timestamp: Date.now() };
         return;
       }
 
-      if (!lastPolledRef.current) {
-        lastPolledRef.current = { time: currentTime, timestamp: now };
-        return;
-      }
-
-      const elapsedSec = (now - lastPolledRef.current.timestamp) / 1000;
-      const expectedTime =
-        playerState === YT_PLAYING
-          ? lastPolledRef.current.time + elapsedSec
-          : lastPolledRef.current.time;
-
-      const jump = Math.abs(currentTime - expectedTime);
-      lastPolledRef.current = { time: currentTime, timestamp: now };
-
-      if (jump > SEEK_JUMP_THRESHOLD_SEC) {
-        sendSeek(currentTime);
-      }
+      checkAndEmitSeekIfJumped();
     }, SEEK_POLL_MS);
 
     return () => {
@@ -213,12 +244,13 @@ export function useYouTubeSync(
     };
   }, [isReady, playerRef, videoState?.videoId, videoState?.playState, myRole]);
 
-  // Clean up remote guard timer on unmount
+  // Clean up timers on unmount
   useEffect(() => {
     return () => {
       if (remoteTimerRef.current !== null) {
         window.clearTimeout(remoteTimerRef.current);
       }
+      clearPauseDebounce();
     };
   }, []);
 
@@ -227,24 +259,51 @@ export function useYouTubeSync(
       setAutoplayBlocked(false);
     }
 
-    // Ignore events caused by incoming server sync_state updates or non-controllers
     if (isRemoteUpdate.current || !canControl) {
       return;
     }
 
-    // Ignore buffering so slow internet does not pause/play the whole room
+    // Dragging the scrubber often fires PAUSED -> BUFFERING -> PLAYING in quick succession.
+    // Check if the timestamp jumped first, and debounce PAUSED slightly so dragging doesn't snap back!
     if (stateCode === YT_BUFFERING) {
+      checkAndEmitSeekIfJumped();
       return;
     }
 
     if (stateCode === YT_PLAYING) {
-      sendPlay();
-    } else if (stateCode === YT_PAUSED) {
-      sendPause();
+      clearPauseDebounce();
+      checkAndEmitSeekIfJumped();
+      if (videoState?.playState !== 'playing') {
+        sendPlay();
+      }
+      return;
+    }
+
+    if (stateCode === YT_PAUSED) {
+      const jumped = checkAndEmitSeekIfJumped();
+      if (jumped) {
+        return;
+      }
+
+      clearPauseDebounce();
+      pauseDebounceRef.current = window.setTimeout(() => {
+        pauseDebounceRef.current = null;
+        const player = playerRef.current;
+        if (!player || isRemoteUpdate.current) return;
+
+        // Only emit pause if player is STILL paused (wasn't a drag-scrub release back to PLAYING)
+        if (player.getPlayerState() === YT_PAUSED) {
+          const didJump = checkAndEmitSeekIfJumped();
+          if (!didJump) {
+            sendPause();
+          }
+        }
+      }, PAUSE_DEBOUNCE_MS);
     }
   }
 
   function sendPlay() {
+    clearPauseDebounce();
     socket.emit('play', {}, (res: AckResponse) => {
       if (!res.ok && onSyncError) {
         onSyncError(res.error);
@@ -253,6 +312,7 @@ export function useYouTubeSync(
   }
 
   function sendPause() {
+    clearPauseDebounce();
     socket.emit('pause', {}, (res: AckResponse) => {
       if (!res.ok && onSyncError) {
         onSyncError(res.error);
@@ -261,7 +321,10 @@ export function useYouTubeSync(
   }
 
   function sendSeek(time: number) {
+    clearPauseDebounce();
     const safeTime = Math.max(0, time);
+    lastPolledRef.current = { time: safeTime, timestamp: Date.now() };
+    setDisplayTime(safeTime);
     socket.emit('seek', { time: safeTime }, (res: AckResponse) => {
       if (!res.ok && onSyncError) {
         onSyncError(res.error);
@@ -270,6 +333,7 @@ export function useYouTubeSync(
   }
 
   function sendChangeVideo(videoId: string) {
+    clearPauseDebounce();
     socket.emit('change_video', { videoId }, (res: AckResponse) => {
       if (!res.ok && onSyncError) {
         onSyncError(res.error);

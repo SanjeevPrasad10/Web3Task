@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Check, Copy, LogOut, MessageSquare, Play, Users, Wifi, WifiOff } from 'lucide-react';
+import { Bell, Check, Copy, LogOut, MessageSquare, Play, Users, WifiOff } from 'lucide-react';
 import type { ActionRequest, ChatMessage, Participant, Role, VideoState } from '../types';
 import { Chat } from './Chat';
 import { ParticipantList } from './ParticipantList';
@@ -65,54 +65,53 @@ export function RoomPage({
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#0B0D17] text-[#F3F4F8]">
-      <header className="border-b border-[#232942] bg-[#141829] px-4 py-3 sm:px-6">
+    <div className="min-h-dvh flex flex-col bg-[#14100F] text-[#FBF4EF]">
+      <header className="border-b border-[#352A27] bg-[#211A18] px-4 py-3 sm:px-6 shadow-md shadow-black/25">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7C5CFF]/15 border border-[#7C5CFF]/35 text-[#7C5CFF]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF7A45] to-[#FFC857] text-[#14100F] shadow-sm shadow-[#FF7A45]/25">
               <Play className="h-4 w-4 fill-current" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-[#F3F4F8]">SyncTube</span>
-                <span className="rounded-md border border-[#232942] bg-[#0B0D17] px-2 py-0.5 font-mono text-xs font-semibold text-[#F3F4F8]">
+                <span className="font-bold text-[#FBF4EF]">SyncTube</span>
+                <span className="rounded-lg border border-[#FF7A45]/35 bg-[#FF7A45]/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#FFC857]">
                   {roomId}
                 </span>
               </div>
-              <p className="text-xs text-[#A1A8C3] capitalize">Your role: {myRole}</p>
+              <p className="text-xs text-[#A89690] capitalize">Your role: {myRole}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
             <div
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
                 connected
-                  ? 'border-[#FF6B6B]/35 bg-[#FF6B6B]/10 text-[#FF9494]'
-                  : 'border-amber-400/35 bg-amber-500/10 text-amber-300'
+                  ? 'border-[#FFC857]/40 bg-[#FFC857]/12 text-[#FFC857]'
+                  : 'border-rose-400/40 bg-rose-500/12 text-rose-200'
               }`}
             >
               {connected ? (
-                <span className="h-2 w-2 rounded-full bg-[#FF6B6B]" />
+                <span className="h-2 w-2 rounded-full bg-[#FFC857]" />
               ) : (
                 <WifiOff className="h-3.5 w-3.5" />
               )}
-              {connected && <Wifi className="h-3.5 w-3.5" />}
               <span>{connected ? 'Live' : 'Reconnecting'}</span>
             </div>
 
             <button
               type="button"
               onClick={handleCopyLink}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#232942] bg-[#0B0D17] hover:bg-[#1E243D] px-3 text-xs sm:text-sm font-medium text-[#F3F4F8] transition-colors cursor-pointer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#352A27] bg-[#14100F] hover:bg-[#2B221F] px-3.5 text-xs sm:text-sm font-medium text-[#FBF4EF] transition-colors cursor-pointer"
             >
-              {copied ? <Check className="h-4 w-4 text-[#7C5CFF]" /> : <Copy className="h-4 w-4" />}
+              {copied ? <Check className="h-4 w-4 text-[#FFC857]" /> : <Copy className="h-4 w-4" />}
               <span>{copied ? 'Copied Link!' : 'Copy Link'}</span>
             </button>
 
             <button
               type="button"
               onClick={onLeaveRoom}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#FF6B6B]/35 bg-[#FF6B6B]/10 hover:bg-[#FF6B6B]/20 px-3 text-xs sm:text-sm font-medium text-[#FF9494] transition-colors cursor-pointer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#352A27] bg-[#14100F] hover:border-rose-400/45 hover:bg-rose-500/12 px-3.5 text-xs sm:text-sm font-medium text-[#FBF4EF] hover:text-rose-200 transition-colors cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               <span>Leave</span>
@@ -132,15 +131,15 @@ export function RoomPage({
           />
         </section>
 
-        <aside className="rounded-2xl border border-[#232942] bg-[#141829] p-4 sm:p-5 h-fit shadow-lg">
-          <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-[#0B0D17] p-1 border border-[#232942]">
+        <aside className="rounded-2xl border border-[#352A27] bg-[#211A18] p-4 sm:p-5 h-fit shadow-xl shadow-black/30">
+          <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-[#14100F] p-1 border border-[#352A27]">
             <button
               type="button"
               onClick={() => setActiveTab('participants')}
               className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === 'participants'
-                  ? 'bg-[#232942] text-[#F3F4F8]'
-                  : 'text-[#8D95B2] hover:text-[#F3F4F8]'
+                  ? 'bg-[#FF7A45] text-[#14100F]'
+                  : 'text-[#A89690] hover:text-[#FBF4EF]'
               }`}
             >
               <Users className="h-3.5 w-3.5" />
@@ -152,14 +151,14 @@ export function RoomPage({
               onClick={() => setActiveTab('requests')}
               className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === 'requests'
-                  ? 'bg-[#232942] text-[#F3F4F8]'
-                  : 'text-[#8D95B2] hover:text-[#F3F4F8]'
+                  ? 'bg-[#FF7A45] text-[#14100F]'
+                  : 'text-[#A89690] hover:text-[#FBF4EF]'
               }`}
             >
               <Bell className="h-3.5 w-3.5" />
               <span>Requests</span>
               {requests.length > 0 && (
-                <span className="rounded-full bg-[#FF6B6B] px-1.5 py-0.5 text-[10px] font-bold text-[#0B0D17]">
+                <span className="rounded-full bg-[#FFC857] px-1.5 py-0.5 text-[10px] font-bold text-[#14100F]">
                   {requests.length}
                 </span>
               )}
@@ -170,8 +169,8 @@ export function RoomPage({
               onClick={() => setActiveTab('chat')}
               className={`inline-flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === 'chat'
-                  ? 'bg-[#232942] text-[#F3F4F8]'
-                  : 'text-[#8D95B2] hover:text-[#F3F4F8]'
+                  ? 'bg-[#FF7A45] text-[#14100F]'
+                  : 'text-[#A89690] hover:text-[#FBF4EF]'
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" />

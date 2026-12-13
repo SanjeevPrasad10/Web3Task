@@ -43,15 +43,15 @@ export function RequestsPanel({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#8D95B2]">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#A89690]">
           {canApprove ? `Pending Requests (${requests.length})` : `My Requests (${requests.length})`}
         </h2>
       </div>
 
       {requests.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#232942] bg-[#0B0D17] p-5 text-center">
-          <Clock className="mx-auto mb-2 h-5 w-5 text-[#6E7694]" />
-          <p className="text-sm text-[#A1A8C3]">
+        <div className="rounded-xl border border-dashed border-[#352A27] bg-[#14100F] p-5 text-center">
+          <Clock className="mx-auto mb-2 h-5 w-5 text-[#786862]" />
+          <p className="text-sm text-[#A89690]">
             {canApprove
               ? 'No pending viewer requests right now.'
               : 'No pending requests. Use Suggest Video or the Request buttons under the video.'}
@@ -62,11 +62,11 @@ export function RequestsPanel({
           {requests.map((req) => (
             <li
               key={req.requestId}
-              className="rounded-xl border border-[#232942] bg-[#0B0D17] p-3"
+              className="rounded-xl border border-[#352A27] bg-[#14100F] p-3"
             >
-              <p className="text-sm text-[#F3F4F8]">
+              <p className="text-sm text-[#FBF4EF]">
                 <strong className="font-semibold">{canApprove ? req.fromUsername : 'You'}</strong>{' '}
-                <span className="text-[#A1A8C3]">{describeRequest(req)}</span>
+                <span className="text-[#A89690]">{describeRequest(req)}</span>
               </p>
 
               {canApprove ? (
@@ -74,7 +74,7 @@ export function RequestsPanel({
                   <button
                     type="button"
                     onClick={() => onApprove(req.requestId)}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#7C5CFF] hover:bg-[#6A48EE] px-3 py-1.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#FF7A45] hover:bg-[#FF8C5E] px-3 py-1.5 text-xs font-semibold text-[#14100F] transition-colors cursor-pointer"
                   >
                     <Check className="h-3.5 w-3.5" />
                     <span>Approve</span>
@@ -83,14 +83,14 @@ export function RequestsPanel({
                   <button
                     type="button"
                     onClick={() => onReject(req.requestId)}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-[#FF6B6B]/35 bg-[#FF6B6B]/10 hover:bg-[#FF6B6B]/20 px-3 py-1.5 text-xs font-semibold text-[#FF9494] transition-colors cursor-pointer"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/12 hover:bg-rose-500/22 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                     <span>Reject</span>
                   </button>
                 </div>
               ) : (
-                <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#C1B2FF]">
+                <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#FFC857]">
                   <Clock className="h-3 w-3" />
                   <span>Waiting for Host or Moderator approval...</span>
                 </p>
