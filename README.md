@@ -6,6 +6,9 @@ A real-time YouTube Watch Party web app built with React, TypeScript, Express, S
 
 ## Demo
 
+![SyncTube Player and View-Only Controls](docs/demo-player.jpg)
+*Participant (`Suggest Video` + `View Only` overlay, left) and Host (`Load Video` + playback controls, right).*
+
 ![SyncTube Watch Party Demo](docs/demo-sync.jpg)
 *Two synced clients on the live Render deployment: Participant requesting a seek (left) and Host approving it (right).*
 
