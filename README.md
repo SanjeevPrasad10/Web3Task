@@ -9,6 +9,9 @@ A real-time YouTube Watch Party web app built with React, TypeScript, Express, S
 ![SyncTube Watch Party Demo](docs/demo-sync.jpg)
 *Two synced clients on the live Render deployment: Participant requesting a seek (left) and Host approving it (right).*
 
+![SyncTube Live Chat Demo](docs/demo-chat.jpg)
+*Live room text chat and emoji reaction bar across Host and Participant views.*
+
 ---
 
 ## Features
