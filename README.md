@@ -4,6 +4,11 @@ A real-time YouTube Watch Party web app built with React, TypeScript, Express, S
 
 - **Live URL:** https://web3task-z2yv.onrender.com/
 
+## Demo
+
+![SyncTube Watch Party Demo](docs/demo-sync.jpg)
+*Two synced clients on the live Render deployment: Participant requesting a seek (left) and Host approving it (right).*
+
 ---
 
 ## Features
