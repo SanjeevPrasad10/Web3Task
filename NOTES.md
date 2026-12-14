@@ -1,17 +1,25 @@
-# Engineering Notes — Bugs & Fixes
+# Dev Notes
 
-Real issues encountered while building SyncTube and how each one was fixed.
+Bugs and decisions I ran into while building SyncTube, and how I sorted them out. Mostly written so I remember why things are the way they are.
 
-- **Vite `ImportMeta.env` TypeScript error:** Client build failed on `import.meta.env.VITE_SERVER_URL`. Fixed by adding `client/src/vite-env.d.ts` with `/// <reference types="vite/client" />`.
-- **Two tabs overwriting the Host (`localStorage` vs `sessionStorage`):** Using `localStorage` for `userId` caused two tabs in the same browser to share one `userId`, so Tab 2 overwrote Tab 1's username instead of joining as a second participant. Moved `userId` and `username` to `sessionStorage` so each tab is a separate user while still surviving `F5` refreshes.
-- **Scrubber drag snapping back to old timestamp:** Dragging YouTube's timeline fired `PAUSED` and `BUFFERING` before the 500ms seek poll detected the jump, sending `pause` at the old server timestamp and snapping the player back. Fixed by checking timestamp jumps on state changes + adding a `350ms` debounce before emitting `pause`.
-- **Stuck invite banner after leaving a room:** `window.history.pushState('/')` does not fire `popstate`, so `App.tsx` kept the old invite code in state and hid the "Create Watch Room" button. Fixed by re-reading the path when `roomId` becomes `null` and adding a "Create new room instead" button on `Landing`.
-- **Infinite play/pause loop:** Programmatic `player.playVideo()` / `pauseVideo()` triggers YouTube's `onStateChange`. Guarded player calls with an `isRemoteUpdate` ref flag (`500ms`) whenever the client instructs the player to change.
-- **Client clock skew on late join:** Subtracting `Date.now() - serverTime` breaks if a user's system clock is off. Recorded `videoReceivedAt = Date.now()` locally when `sync_state` arrives so late joiners only compensate for iframe startup time on their own clock.
-- **Role change reloading the video:** Recreating `YT.Player` when promoting a Viewer to Moderator would interrupt playback. Kept the iframe mounted and toggled a transparent `z-10` overlay above it instead.
-- **Nanoid v5 ESM issue in CommonJS server:** Used `nanoid@^3.3.8` so `tsc` compiles cleanly to CommonJS without ESM loader errors.
-- **Deployment prep (`package.json` cleanup):** Removed stray local `devboard` `file:` dependencies from root, server, and client `package.json` files so Render builds cleanly in a clean container.
-- **Preventing `sessionStorage` Host impersonation:** Because `participants` lists expose `userId`, trusting a raw client `auth.userId` would let someone edit `sessionStorage` to copy the Host's `userId`. Added `POST /api/session` (`server/src/sessionAuth.ts`) to issue HMAC-SHA256 signed tokens (`userId.signature`) verified with `timingSafeEqual` in `io.use()` before any socket connects.
-- **Render `NODE_ENV=production` skipping `devDependencies`:** Setting `NODE_ENV=production` on Render caused `npm install` in sub-packages to skip `typescript`, `vite`, and `@types/react`. Added `--include=dev` inside `install:all` (`package.json`) so production builds always install build/type tools.
-- **`+10s` / `-10s` seek button 0.5s glitch:** `sendSeek` updated `lastPolledRef` before `YT.Player` finished seeking, so after `500ms` the seek poll saw the old player position (`-10s`) and bounced a false seek back. Fixed with `seekByDelta()` seeking the local player immediately and guarding `sendSeek` with `isRemoteUpdate` (`900ms`) so buffered timestamps cannot echo back.
-- **Pause/disconnect regression after Render restart:** Tight `0.55s` drift correction (`3s` heartbeat) caused continuous `seekTo()` re-buffering on mobile and ran `seekTo()` on paused players without calling `pauseVideo()`, while open tabs kept stale HMAC tokens after a server restart. Relaxed drift tolerance to `1.2s` (`5s` heartbeat), ensured paused seeks always re-apply `pauseVideo()`, and added automatic `connect_error` session token refresh in `useRoom.ts`.
+## Setup and build
+
+**Vite complained about `import.meta.env`.**
+The client build failed on `import.meta.env.VITE_SERVER_URL` with a TypeScript error. TypeScript didn't know what Vite's env object looked like. Adding `client/src/vite-env.d.ts` with `/// <reference types="vite/client" />` fixed it.
+
+**nanoid v5 broke the server build.**
+The server compiles to CommonJS, and nanoid v5 is ESM only, so it crashed on import. I pinned `nanoid@^3.3.8`, which works with CommonJS.
+
+**Render builds were skipping dev dependencies.**
+With `NODE_ENV=production`, `npm install` skipped `typescript`, `vite` and `@types/react`, so the build failed. I added `--include=dev` to the `install:all` script.
+
+**Leftover local dependencies.**
+My `package.json` files still had `file:` dependencies pointing to my old devboard project. They'd never resolve on Render, so I removed them.
+
+## Identity and security
+
+**Two tabs were treated as one user.**
+I first stored `userId` in `localStorage`, so two tabs in the same browser shared an ID. Tab 2 just overwrote Tab 1 instead of joining as a second person, which made testing roles impossible. I moved `userId` and username to `sessionStorage`. Each tab is now its own user, and a refresh (F5) still keeps the identity.
+
+**Anyone could copy the Host's ID.**
+The participant list sends every `userId` to everyone in the room, so someone could copy the Host's ID into their own storage and be treated as the Host. I added `POST /api/session` (`server/src/sessionAuth.ts`), which hands out a signed token (`userId.signature`, HMAC-SHA256). The `io.use()` middleware verifies it with `timingSafeEqual` before the socket connects. Now knowing someone's ID isn't enough.
