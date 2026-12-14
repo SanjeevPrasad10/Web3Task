@@ -4,3 +4,25 @@ body {
   background-color: #120f0e;
   color: #e5dcd5;
 }
+
+@keyframes reactionFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-120px) scale(1.05);
+  }
+}
+
+.animate-reaction-float {
+  animation: reactionFloat 2.2s ease-out forwards;
+}

@@ -2,17 +2,21 @@ import { useRef } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useYouTubePlayer } from '../hooks/useYouTubePlayer';
 import { useYouTubeSync } from '../hooks/useYouTubeSync';
-import type { ActionRequest, Role, VideoState } from '../types';
+import type { ActionRequest, EmojiReaction, Role, VideoState } from '../types';
 import { VideoUrlInput } from './VideoUrlInput';
+
+const REACTION_EMOJIS = ['❤️', '🔥', '😂', '👏', '😮', '👍'];
 
 interface VideoPlayerProps {
   videoState: VideoState | null;
   videoReceivedAt: number | null;
   myRole: Role;
+  reactions: EmojiReaction[];
   onRequestAction: (
     type: ActionRequest['type'],
     payload: { time?: number; videoId?: string }
   ) => void;
+  onSendReaction: (emoji: string) => void;
   onError?: (message: string) => void;
 }
 
@@ -27,7 +31,9 @@ export function VideoPlayer({
   videoState,
   videoReceivedAt,
   myRole,
+  reactions,
   onRequestAction,
+  onSendReaction,
   onError,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -107,6 +113,28 @@ export function VideoPlayer({
             </button>
           </div>
         )}
+
+        {/* Floating live emoji reactions */}
+        {reactions.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-10 z-30 overflow-hidden h-44"
+          >
+            {reactions.map((item, idx) => {
+              const rightOffset = 16 + ((item.ts + idx * 37) % 140);
+              return (
+                <div
+                  key={item.id}
+                  style={{ right: `${rightOffset}px` }}
+                  className="animate-reaction-float absolute bottom-0 inline-flex items-center gap-1.5 rounded-full border border-[#2B2320] bg-[#120F0E]/85 px-2.5 py-1 text-sm shadow-md"
+                >
+                  <span className="text-base leading-none">{item.emoji}</span>
+                  <span className="text-[11px] font-medium text-[#E5DCD5]">{item.username}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Play/Pause/Seek sync bar */}
@@ -127,6 +155,20 @@ export function VideoPlayer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-xl border border-[#2B2320] bg-[#120F0E] px-1.5 py-1">
+            {REACTION_EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => onSendReaction(emoji)}
+                aria-label={`React with ${emoji}`}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-base hover:bg-[#241D1B] active:scale-90 transition-transform cursor-pointer"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             disabled={controlsDisabled}

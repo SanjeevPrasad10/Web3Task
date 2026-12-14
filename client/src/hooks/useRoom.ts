@@ -4,6 +4,7 @@ import type {
   AckResponse,
   ActionRequest,
   ChatMessage,
+  EmojiReaction,
   Participant,
   Role,
   RoomSnapshot,
@@ -21,6 +22,7 @@ interface RoomState {
   videoReceivedAt: number | null;
   requests: ActionRequest[];
   chatMessages: ChatMessage[];
+  reactions: EmojiReaction[];
   error: string | null;
   toasts: ToastItem[];
 }
@@ -38,6 +40,8 @@ type Action =
   | { type: 'CLEAR_USER_REQUESTS'; userId: string }
   | { type: 'KEEP_OWN_REQUESTS'; userId: string }
   | { type: 'ADD_CHAT_MESSAGE'; message: ChatMessage }
+  | { type: 'ADD_REACTION'; reaction: EmojiReaction }
+  | { type: 'REMOVE_REACTION'; id: string }
   | { type: 'LEFT_ROOM' }
   | { type: 'ADD_TOAST'; toast: ToastItem }
   | { type: 'DISMISS_TOAST'; id: string };
@@ -52,6 +56,7 @@ const initialState: RoomState = {
   videoReceivedAt: null,
   requests: [],
   chatMessages: [],
+  reactions: [],
   error: null,
   toasts: [],
 };
@@ -76,6 +81,7 @@ function reducer(state: RoomState, action: Action): RoomState {
         videoReceivedAt: action.receivedAt,
         requests: action.snapshot.requests || [],
         chatMessages: action.snapshot.chat || [],
+        reactions: [],
       };
     case 'PARTICIPANTS_UPDATED':
       return { ...state, participants: action.participants };
@@ -128,6 +134,16 @@ function reducer(state: RoomState, action: Action): RoomState {
         chatMessages: [...state.chatMessages.slice(-99), action.message],
       };
     }
+    case 'ADD_REACTION':
+      return {
+        ...state,
+        reactions: [...state.reactions.slice(-14), action.reaction],
+      };
+    case 'REMOVE_REACTION':
+      return {
+        ...state,
+        reactions: state.reactions.filter((r) => r.id !== action.id),
+      };
     case 'LEFT_ROOM':
       return {
         ...state,
@@ -139,6 +155,7 @@ function reducer(state: RoomState, action: Action): RoomState {
         videoReceivedAt: null,
         requests: [],
         chatMessages: [],
+        reactions: [],
       };
     case 'ADD_TOAST':
       return {
@@ -356,6 +373,13 @@ export function useRoom() {
       dispatch({ type: 'ADD_CHAT_MESSAGE', message });
     };
 
+    const handleEmojiReaction = (reaction: EmojiReaction) => {
+      dispatch({ type: 'ADD_REACTION', reaction });
+      window.setTimeout(() => {
+        dispatch({ type: 'REMOVE_REACTION', id: reaction.id });
+      }, 2300);
+    };
+
     const handleSocketError = (payload: { code?: string; message: string }) => {
       pushToast(payload.message || 'Something went wrong', 'error');
     };
@@ -393,6 +417,7 @@ export function useRoom() {
     socket.on('action_requested', handleActionRequested);
     socket.on('request_resolved', handleRequestResolved);
     socket.on('chat_message', handleChatMessage);
+    socket.on('emoji_reaction', handleEmojiReaction);
     socket.on('error', handleSocketError);
 
     return () => {
@@ -410,6 +435,7 @@ export function useRoom() {
       socket.off('action_requested', handleActionRequested);
       socket.off('request_resolved', handleRequestResolved);
       socket.off('chat_message', handleChatMessage);
+      socket.off('emoji_reaction', handleEmojiReaction);
       socket.off('error', handleSocketError);
     };
   }, [myUserId, pushToast]);
@@ -562,6 +588,18 @@ export function useRoom() {
     [pushToast]
   );
 
+  const sendReaction = useCallback(
+    (emoji: string) => {
+      if (!socket.connected) return;
+      socket.emit('send_reaction', { emoji }, (res: AckResponse) => {
+        if (!res.ok) {
+          pushToast(res.error, 'error');
+        }
+      });
+    },
+    [pushToast]
+  );
+
   const dismissToast = useCallback((id: string) => {
     dispatch({ type: 'DISMISS_TOAST', id });
   }, []);
@@ -587,6 +625,7 @@ export function useRoom() {
     approveRequest,
     rejectRequest,
     sendChatMessage,
+    sendReaction,
     pushToast,
     dismissToast,
     clearError,

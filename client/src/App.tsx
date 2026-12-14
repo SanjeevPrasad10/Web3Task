@@ -18,6 +18,7 @@ export default function App() {
     videoReceivedAt,
     requests,
     chatMessages,
+    reactions,
     error,
     toasts,
     createRoom,
@@ -30,6 +31,7 @@ export default function App() {
     approveRequest,
     rejectRequest,
     sendChatMessage,
+    sendReaction,
     pushToast,
     dismissToast,
     clearError,
@@ -73,6 +75,7 @@ export default function App() {
           videoReceivedAt={videoReceivedAt}
           requests={requests}
           chatMessages={chatMessages}
+          reactions={reactions}
           onAssignRole={assignRole}
           onTransferHost={transferHost}
           onRemoveParticipant={removeParticipant}
@@ -80,6 +83,7 @@ export default function App() {
           onApproveRequest={approveRequest}
           onRejectRequest={rejectRequest}
           onSendChatMessage={sendChatMessage}
+          onSendReaction={sendReaction}
           onShowError={(msg) => pushToast(msg, 'error')}
           onLeaveRoom={leaveRoom}
         />

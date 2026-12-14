@@ -33,6 +33,14 @@ export interface ChatMessage {
   ts: number;
 }
 
+export interface EmojiReaction {
+  id: string;
+  userId: string;
+  username: string;
+  emoji: string;
+  ts: number;
+}
+
 export interface RoomSnapshot {
   roomId: string;
   hostId: string;

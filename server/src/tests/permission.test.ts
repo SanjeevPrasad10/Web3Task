@@ -31,6 +31,7 @@ describe('PermissionService', () => {
 
   it('restricts participant to chat and requests only', () => {
     assert.equal(PermissionService.can('participant', 'chat'), true);
+    assert.equal(PermissionService.can('participant', 'send_reaction'), true);
     assert.equal(PermissionService.can('participant', 'request_action'), true);
 
     assert.equal(PermissionService.can('participant', 'play'), false);

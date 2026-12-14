@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { Play } from 'lucide-react';
-import type { ActionRequest, ChatMessage, Participant, Role, VideoState } from '../types';
+import type {
+  ActionRequest,
+  ChatMessage,
+  EmojiReaction,
+  Participant,
+  Role,
+  VideoState,
+} from '../types';
 import { Chat } from './Chat';
 import { ParticipantList } from './ParticipantList';
 import { RequestsPanel } from './RequestsPanel';
@@ -16,6 +23,7 @@ interface RoomPageProps {
   videoReceivedAt: number | null;
   requests: ActionRequest[];
   chatMessages: ChatMessage[];
+  reactions: EmojiReaction[];
   onAssignRole: (userId: string, role: 'moderator' | 'participant') => void;
   onTransferHost: (userId: string) => void;
   onRemoveParticipant: (userId: string) => void;
@@ -26,6 +34,7 @@ interface RoomPageProps {
   onApproveRequest: (requestId: string) => void;
   onRejectRequest: (requestId: string) => void;
   onSendChatMessage: (text: string) => void;
+  onSendReaction: (emoji: string) => void;
   onShowError: (message: string) => void;
   onLeaveRoom: () => void;
 }
@@ -40,6 +49,7 @@ export function RoomPage({
   videoReceivedAt,
   requests,
   chatMessages,
+  reactions,
   onAssignRole,
   onTransferHost,
   onRemoveParticipant,
@@ -47,6 +57,7 @@ export function RoomPage({
   onApproveRequest,
   onRejectRequest,
   onSendChatMessage,
+  onSendReaction,
   onShowError,
   onLeaveRoom,
 }: RoomPageProps) {
@@ -122,7 +133,9 @@ export function RoomPage({
             videoState={videoState}
             videoReceivedAt={videoReceivedAt}
             myRole={myRole}
+            reactions={reactions}
             onRequestAction={onRequestAction}
+            onSendReaction={onSendReaction}
             onError={onShowError}
           />
         </section>

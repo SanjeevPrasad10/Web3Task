@@ -11,6 +11,7 @@ export type PermissionAction =
   | 'remove_participant'
   | 'transfer_host'
   | 'chat'
+  | 'send_reaction'
   | 'request_action';
 
 /**
@@ -29,6 +30,7 @@ const PERMISSIONS: Record<Role, Record<PermissionAction, boolean>> = {
     remove_participant: true,
     transfer_host: true,
     chat: true,
+    send_reaction: true,
     request_action: true,
   },
   moderator: {
@@ -42,6 +44,7 @@ const PERMISSIONS: Record<Role, Record<PermissionAction, boolean>> = {
     remove_participant: false,
     transfer_host: false,
     chat: true,
+    send_reaction: true,
     request_action: true,
   },
   participant: {
@@ -55,6 +58,7 @@ const PERMISSIONS: Record<Role, Record<PermissionAction, boolean>> = {
     remove_participant: false,
     transfer_host: false,
     chat: true,
+    send_reaction: true,
     request_action: true,
   },
 };

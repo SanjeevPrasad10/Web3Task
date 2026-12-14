@@ -16,7 +16,7 @@ A real-time YouTube Watch Party web app built with React, TypeScript, Express, S
   - **Moderator:** Control playback and approve/reject viewer requests.
   - **Participant (Viewer):** Watch-only player (server blocks forged playback events); can suggest videos and request Play/Pause/Seek.
 - **Request & approval queue:** Deduplicated per user/action type with 2-minute expiry; approved requests run through the same server playback methods.
-- **Extras:** Live room text chat (last 100 messages stored), 15s reconnect grace timer, automatic Host promotion on exit, and per-socket rate limiting (20 events/sec).
+- **Extras:** Live room text chat (last 100 messages stored), live floating emoji reactions, 15s reconnect grace timer, automatic Host promotion on exit, and per-socket rate limiting (20 events/sec).
 
 ---
 
@@ -97,7 +97,7 @@ Broadcast sync_state / room events to io.to(roomId)
 | `play`, `pause`, `seek`, `change_video` | Yes | Yes | No (can request) |
 | `approve_request`, `reject_request` | Yes | Yes | No |
 | `assign_role`, `remove_participant`, `transfer_host` | Yes | No | No |
-| `request_action`, `chat_message` | Yes | Yes | Yes |
+| `request_action`, `chat_message`, `send_reaction` | Yes | Yes | Yes |
 
 All checks live in `server/src/PermissionService.ts` and read the sender's role from server state (`socket.data.userId`, verified from the signed HMAC session token in `io.use()`), never from the client payload.
 
@@ -109,14 +109,14 @@ All checks live in `server/src/PermissionService.ts` and read the sender's role 
 - Rooms: `create_room`, `join_room`, `leave_room`
 - Playback: `change_video`, `play`, `pause`, `seek`, `host_heartbeat`
 - Roles: `assign_role`, `remove_participant`, `transfer_host`
-- Requests & Chat: `request_action`, `approve_request`, `reject_request`, `chat_message`
+- Requests & Chat: `request_action`, `approve_request`, `reject_request`, `chat_message`, `send_reaction`
 
 **Server → Clients**
 - `sync_state` (`{ videoId, playState, currentTime, serverTime }`)
 - `user_joined`, `user_left`, `participants_updated`
 - `role_assigned`, `host_changed`, `participant_removed`, `you_were_removed`
 - `action_requested` (Host/Mods only), `request_resolved`
-- `chat_message`, `error`
+- `chat_message`, `emoji_reaction`, `error`
 
 ---
 
