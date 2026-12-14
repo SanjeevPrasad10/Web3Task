@@ -1,4 +1,3 @@
-import { Crown, Shield, User } from 'lucide-react';
 import type { Participant, Role } from '../types';
 import { RoleMenu } from './RoleMenu';
 
@@ -22,23 +21,20 @@ function getInitials(name: string): string {
 function RoleBadge({ role }: { role: Role }) {
   if (role === 'host') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#FF7A45]/25 to-[#FFC857]/25 border border-[#FF7A45]/40 px-2.5 py-0.5 text-xs font-semibold text-[#FFC857]">
-        <Crown className="h-3 w-3" />
+      <span className="inline-flex items-center rounded-full bg-[#C89B4B]/15 border border-[#C89B4B]/35 px-2.5 py-0.5 text-xs font-semibold text-[#C89B4B]">
         Host
       </span>
     );
   }
   if (role === 'moderator') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[#FF7A45]/15 border border-[#FF7A45]/35 px-2.5 py-0.5 text-xs font-semibold text-[#FF9E75]">
-        <Shield className="h-3 w-3" />
+      <span className="inline-flex items-center rounded-full bg-[#C96A44]/15 border border-[#C96A44]/30 px-2.5 py-0.5 text-xs font-semibold text-[#D68565]">
         Mod
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#2B221F] border border-[#352A27] px-2.5 py-0.5 text-xs font-medium text-[#A89690]">
-      <User className="h-3 w-3" />
+    <span className="inline-flex items-center rounded-full bg-[#241D1B] border border-[#2B2320] px-2.5 py-0.5 text-xs font-medium text-[#8D7E78]">
       Viewer
     </span>
   );
@@ -56,12 +52,6 @@ export function ParticipantList({
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#A89690]">
-          Participants ({participants.length})
-        </h2>
-      </div>
-
       <ul className="space-y-2">
         {participants.map((p) => {
           const isMe = p.userId === myUserId;
@@ -70,25 +60,25 @@ export function ParticipantList({
           return (
             <li
               key={p.userId}
-              className="rounded-xl border border-[#352A27] bg-[#14100F] px-3 py-2.5"
+              className="rounded-xl border border-[#2B2320] bg-[#120F0E] px-3 py-2.5"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2B221F] text-xs font-bold text-[#FBF4EF]">
+                  <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#241D1B] text-xs font-bold text-[#E5DCD5]">
                     {getInitials(p.username)}
                     <span
-                      title={p.connected ? 'Connected' : 'Reconnecting'}
-                      className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#14100F] ${
-                        p.connected ? 'bg-[#FFC857]' : 'bg-[#FF7A45]'
+                      title={p.connected ? 'Online' : 'Reconnecting'}
+                      className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#120F0E] ${
+                        p.connected ? 'bg-[#C89B4B]' : 'bg-[#C96A44]'
                       }`}
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-[#FBF4EF]">
+                    <p className="truncate text-sm font-medium text-[#E5DCD5]">
                       {p.username}{' '}
-                      {isMe && <span className="text-xs text-[#A89690]">(You)</span>}
+                      {isMe && <span className="text-xs text-[#8D7E78]">(You)</span>}
                     </p>
-                    <p className="text-xs text-[#A89690]">
+                    <p className="text-xs text-[#8D7E78]">
                       {p.connected ? 'Online' : 'Reconnecting...'}
                     </p>
                   </div>

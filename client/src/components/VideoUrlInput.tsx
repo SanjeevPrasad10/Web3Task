@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link2 } from 'lucide-react';
 import { parseYouTubeId } from '../utils/youtube';
 
 interface VideoUrlInputProps {
@@ -39,15 +38,14 @@ export function VideoUrlInput({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-[#352A27] bg-[#211A18] p-4 shadow-md shadow-black/25"
+      className="rounded-2xl border border-[#2B2320] bg-[#1A1514] p-4 shadow-md shadow-black/25"
     >
-      <label htmlFor="youtube-url-input" className="block text-sm font-medium text-[#FBF4EF] mb-2">
-        {canControl ? 'Load a YouTube Video' : 'Suggest a YouTube Video (Requires Approval)'}
+      <label htmlFor="youtube-url-input" className="block text-sm font-medium text-[#E5DCD5] mb-2">
+        {canControl ? 'Load YouTube Video' : 'Suggest YouTube Video'}
       </label>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A89690]" />
+        <div className="flex-1">
           <input
             id="youtube-url-input"
             type="text"
@@ -58,21 +56,17 @@ export function VideoUrlInput({
                 setErrorMessage(null);
               }
             }}
-            placeholder={
-              canControl
-                ? 'Paste YouTube URL or 11-char ID (e.g. https://youtu.be/dQw4w9WgXcQ)'
-                : 'Paste a YouTube link to suggest it to Host / Moderators'
-            }
+            placeholder="Paste YouTube URL or video ID"
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            className="min-h-12 w-full rounded-xl border border-[#352A27] bg-[#14100F] pl-10 pr-4 text-base text-[#FBF4EF] placeholder:text-[#786862] focus:border-[#FF7A45] focus:outline-none"
+            className="min-h-12 w-full rounded-xl border border-[#2B2320] bg-[#120F0E] px-4 text-base text-[#E5DCD5] placeholder:text-[#665954] focus:border-[#C96A44] focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
-          className="min-h-12 rounded-xl bg-[#FF7A45] hover:bg-[#FF8C5E] px-5 text-base font-semibold text-[#14100F] transition-colors cursor-pointer shrink-0"
+          className="min-h-12 rounded-xl bg-[#C96A44] hover:bg-[#D67B56] px-5 text-base font-semibold text-[#120F0E] transition-colors cursor-pointer shrink-0"
         >
           {canControl ? 'Load Video' : 'Suggest Video'}
         </button>

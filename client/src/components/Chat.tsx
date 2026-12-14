@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import type { ChatMessage } from '../types';
 
 interface ChatProps {
@@ -35,17 +35,10 @@ export function Chat({ messages, myUserId, onSendMessage }: ChatProps) {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#A89690]">
-          Room Chat ({messages.length})
-        </h2>
-      </div>
-
-      <div className="h-72 overflow-y-auto rounded-xl border border-[#352A27] bg-[#14100F] p-3 space-y-2.5">
+      <div className="h-72 overflow-y-auto rounded-xl border border-[#2B2320] bg-[#120F0E] p-3 space-y-2.5">
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center text-center px-3">
-            <MessageSquare className="mb-2 h-5 w-5 text-[#786862]" />
-            <p className="text-sm text-[#A89690]">No messages yet. Say hello to the room!</p>
+          <div className="flex h-full items-center justify-center text-center px-3">
+            <p className="text-sm text-[#8D7E78]">No messages yet.</p>
           </div>
         ) : (
           messages.map((msg) => {
@@ -55,17 +48,17 @@ export function Chat({ messages, myUserId, onSendMessage }: ChatProps) {
                 key={msg.id}
                 className={`rounded-xl border px-3 py-2 text-sm ${
                   isMe
-                    ? 'border-[#FF7A45]/35 bg-[#FF7A45]/12'
-                    : 'border-[#352A27] bg-[#211A18]'
+                    ? 'border-[#C96A44]/30 bg-[#C96A44]/10'
+                    : 'border-[#2B2320] bg-[#1A1514]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs mb-0.5">
-                  <span className="font-semibold text-[#FBF4EF]">
+                  <span className="font-semibold text-[#E5DCD5]">
                     {msg.username} {isMe ? '(You)' : ''}
                   </span>
-                  <span className="text-[#A89690]">{formatClockTime(msg.ts)}</span>
+                  <span className="text-[#8D7E78]">{formatClockTime(msg.ts)}</span>
                 </div>
-                <p className="text-[#FBF4EF] break-words leading-snug">{msg.text}</p>
+                <p className="text-[#E5DCD5] break-words leading-snug">{msg.text}</p>
               </div>
             );
           })
@@ -84,13 +77,13 @@ export function Chat({ messages, myUserId, onSendMessage }: ChatProps) {
           maxLength={500}
           onChange={(e) => setText(e.target.value)}
           placeholder="Type a message..."
-          className="min-h-11 flex-1 rounded-xl border border-[#352A27] bg-[#14100F] px-3 text-sm text-[#FBF4EF] placeholder:text-[#786862] focus:border-[#FF7A45] focus:outline-none"
+          className="min-h-11 flex-1 rounded-xl border border-[#2B2320] bg-[#120F0E] px-3 text-sm text-[#E5DCD5] placeholder:text-[#665954] focus:border-[#C96A44] focus:outline-none"
         />
         <button
           type="submit"
           disabled={!text.trim()}
           aria-label="Send message"
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#FFC857] hover:bg-[#FFD374] disabled:opacity-40 disabled:cursor-not-allowed px-3.5 text-[#14100F] transition-colors cursor-pointer"
+          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#C89B4B] hover:bg-[#D4AA5C] disabled:opacity-40 disabled:cursor-not-allowed px-3.5 text-[#120F0E] transition-colors cursor-pointer"
         >
           <Send className="h-4 w-4" />
         </button>

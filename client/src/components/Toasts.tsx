@@ -19,10 +19,10 @@ export function Toasts({ toasts, onDismiss }: ToastsProps) {
       {toasts.map((toast) => {
         const tone =
           toast.variant === 'error'
-            ? 'border-rose-400/45 bg-[#2B1717] text-rose-200'
+            ? 'border-rose-400/35 bg-[#241616] text-rose-200'
             : toast.variant === 'success'
-              ? 'border-[#FFC857]/45 bg-[#292115] text-[#FFE099]'
-              : 'border-[#352A27] bg-[#211A18] text-[#FBF4EF]';
+              ? 'border-[#C89B4B]/35 bg-[#211B13] text-[#E5C98B]'
+              : 'border-[#2B2320] bg-[#1A1514] text-[#E5DCD5]';
 
         return (
           <div
